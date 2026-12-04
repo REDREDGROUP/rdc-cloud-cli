@@ -24,6 +24,9 @@ try {
     await copyFile(join(root, 'completions', `rdc.${shell}`), join(stage, 'completions', `rdc.${shell}`));
   }
   await copyFile(join(root, 'README.md'), join(stage, 'README.md'));
+  for (const file of ['LICENSE', 'NOTICE']) {
+    await copyFile(join(root, file), join(stage, file));
+  }
   await writeFile(join(stage, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
 } catch (error) {
   await rm(stage, { recursive: true, force: true });

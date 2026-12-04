@@ -43,7 +43,8 @@
     "dist/*.js",
     "completions/rdc.bash",
     "completions/rdc.fish",
-    "completions/rdc.zsh"
+    "completions/rdc.zsh",
+    "NOTICE"
   ],
   "engines": {
     "node": "^24.22.1"
