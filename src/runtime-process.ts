@@ -124,7 +124,8 @@ export const runRuntimeCommand = ({
     child.once('close', (code, childSignal) => {
       const signalExitCode = childSignal ? 128 + constants.signals[childSignal] : 1;
       exitCode = code ?? signalExitCode;
-      if (cancelling && !windows && child.pid) {
+      // After SIGKILL the group is gone even if macOS still lists unreaped members, which kill(-pid, 0) reports as EPERM.
+      if (cancelling && !terminationComplete && !windows && child.pid) {
         try {
           if (!signalGroup(child.pid, 0)) {
             terminationComplete = true;
