@@ -1,0 +1,1181 @@
+{
+  "openapi": "3.0.0",
+  "info": {
+    "title": "RDC Cloud CLI API",
+    "description": "Endpoints used by the RDC Cloud CLI.",
+    "version": "1.0.0"
+  },
+  "servers": [
+    {
+      "url": "https://developer-api.redredgroup.com"
+    }
+  ],
+  "tags": [],
+  "paths": {
+    "/v1/auth/device/authorize": {
+      "post": {
+        "operationId": "authorizeDevice",
+        "parameters": [
+          {
+            "name": "user-agent",
+            "required": false,
+            "in": "header",
+            "description": "Issuing client User-Agent, retained as unverified metadata",
+            "schema": {
+              "type": "string",
+              "maxLength": 1024
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizeDeviceRequestDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthorizeDeviceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthorizeDeviceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Start device authorization for the CLI",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/v1/auth/token": {
+      "post": {
+        "operationId": "exchangeDeviceToken",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeDeviceTokenRequestDto"
+              }
+            },
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExchangeDeviceTokenRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExchangeDeviceTokenResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [],
+        "summary": "Exchange an approved device code for an access token",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/v1/auth/profile": {
+      "get": {
+        "operationId": "getProfile",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the authenticated CLI account",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "parameters": [
+          {
+            "name": "authorization",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revoke the current token",
+        "tags": [
+          "authentication"
+        ]
+      }
+    },
+    "/v1/envault/configuration": {
+      "get": {
+        "operationId": "listEnvaultConfiguration",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "collectionId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigurationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List accessible workspaces, secret groups or environments",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/secrets/download": {
+      "post": {
+        "operationId": "downloadSecrets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "application"
+              ]
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "authorization",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-rdc-envault-approval",
+            "required": false,
+            "in": "header",
+            "description": "One-use approval code for environments with protection rules.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{43}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DownloadSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Download resolved Envault secrets",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/approvals": {
+      "post": {
+        "operationId": "createEnvaultApproval",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApprovalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Request passkey approval to export a protected environment",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/approvals/status": {
+      "post": {
+        "operationId": "statusEnvaultApproval",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusApprovalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusApprovalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check an export approval request",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/redeploy": {
+      "post": {
+        "description": "Uses saved configuration and Envault bindings. Returns acceptance, not completion. Do not automatically retry after a timeout.",
+        "operationId": "redeployContainer",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeployContainerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Redeploy a Container Engine application",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/operations/{operationId}/deployment-logs": {
+      "get": {
+        "description": "Returns visible deployment lines after the cursor. Poll with the returned cursor until `complete` is true.",
+        "operationId": "listOperationDeploymentLogs",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "operationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "required": false,
+            "in": "query",
+            "description": "Cursor from the previous response. Omit it to read from the first line.",
+            "schema": {
+              "pattern": "^\\d{1,7}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListContainerDeploymentLogsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read the deployment output of a Container Engine operation",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/start": {
+      "post": {
+        "description": "Delivers the Envault binding, then starts the container. Returns acceptance, not completion. Do not automatically retry after a timeout.",
+        "operationId": "startContainer",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerLifecycleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Start a Container Engine resource",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/stop": {
+      "post": {
+        "description": "Stops the container without deleting it. Returns acceptance, not completion.",
+        "operationId": "stopContainer",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerLifecycleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Stop a Container Engine resource",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/restart": {
+      "post": {
+        "description": "Restarts the container with its current configuration. Returns acceptance, not completion. Do not automatically retry after a timeout.",
+        "operationId": "restartContainer",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerLifecycleResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restart a Container Engine resource",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/cli/version": {
+      "get": {
+        "operationId": "getCliVersion",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetCliVersionResponseDto"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "CLI_VERSION_UNAVAILABLE"
+          }
+        },
+        "security": [],
+        "summary": "Get the newest and oldest supported CLI versions",
+        "tags": [
+          "cli"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/operations/{operationId}": {
+      "get": {
+        "description": "Returns the status of an accepted operation, such as a redeploy, start, stop or restart. PENDING and IN_PROGRESS are not completion.",
+        "operationId": "getOperation",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "operationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get a resource operation",
+        "tags": [
+          "operations"
+        ]
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "AuthorizeDeviceRequestDto": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "example": "rdc-cli"
+          },
+          "scope": {
+            "type": "string",
+            "example": "rdc"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "User-visible device name, provided by the CLI"
+          }
+        },
+        "required": [
+          "client_id"
+        ]
+      },
+      "AuthorizeDeviceResponseDto": {
+        "type": "object",
+        "properties": {
+          "device_code": {
+            "type": "string"
+          },
+          "user_code": {
+            "type": "string"
+          },
+          "verification_uri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "verification_uri_complete": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expires_in": {
+            "type": "number",
+            "example": 600
+          },
+          "interval": {
+            "type": "number",
+            "example": 5
+          }
+        },
+        "required": [
+          "device_code",
+          "user_code",
+          "verification_uri",
+          "verification_uri_complete",
+          "expires_in",
+          "interval"
+        ]
+      },
+      "ConfigurationOptionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ConfigurationResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfigurationOptionDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ContainerLifecycleResponseDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "The operation was accepted. Completion is asynchronous."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Operation identifier."
+          }
+        },
+        "required": [
+          "accepted",
+          "operationId"
+        ]
+      },
+      "ContainerOperationStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "IN_PROGRESS",
+          "SUCCEEDED",
+          "FAILED",
+          "CANCELLED"
+        ]
+      },
+      "CreateApprovalRequestDto": {
+        "type": "object",
+        "properties": {
+          "group": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Application secret group name."
+          },
+          "environment": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "Environment name."
+          }
+        },
+        "required": [
+          "group",
+          "environment"
+        ]
+      },
+      "CreateApprovalResponseDto": {
+        "type": "object",
+        "properties": {
+          "approvalCode": {
+            "type": "string",
+            "description": "Secret code for polling and export. Never display or log it."
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userCode": {
+            "type": "string",
+            "description": "Confirmation code to compare with the approval page."
+          },
+          "verificationUri": {
+            "type": "string",
+            "format": "uri"
+          },
+          "expiresIn": {
+            "type": "number",
+            "description": "Seconds until the request expires."
+          },
+          "interval": {
+            "type": "number",
+            "description": "Minimum seconds between status checks."
+          }
+        },
+        "required": [
+          "approvalCode",
+          "requestId",
+          "userCode",
+          "verificationUri",
+          "expiresIn",
+          "interval"
+        ]
+      },
+      "DownloadSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "secrets": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "secrets"
+        ]
+      },
+      "ExchangeDeviceTokenRequestDto": {
+        "type": "object",
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "example": "rdc-cli"
+          },
+          "grant_type": {
+            "type": "string",
+            "example": "urn:ietf:params:oauth:grant-type:device_code"
+          },
+          "device_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_id",
+          "grant_type",
+          "device_code"
+        ]
+      },
+      "ExchangeDeviceTokenResponseDto": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "example": "Bearer"
+          },
+          "expires_in": {
+            "type": "number",
+            "example": 2592000
+          },
+          "scope": {
+            "type": "string",
+            "example": "rdc"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "scope"
+        ]
+      },
+      "GetCliVersionResponseDto": {
+        "type": "object",
+        "properties": {
+          "latestVersion": {
+            "type": "string",
+            "example": "1.4.0",
+            "description": "Newest released CLI version."
+          },
+          "minimumVersion": {
+            "type": "string",
+            "nullable": true,
+            "example": "1.2.0",
+            "description": "Oldest CLI version that is still supported. Null when every released version is supported."
+          }
+        },
+        "required": [
+          "latestVersion",
+          "minimumVersion"
+        ]
+      },
+      "ListContainerDeploymentLogsResponseDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "description": "Visible deployment output lines after the cursor, in order.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "cursor": {
+            "type": "string",
+            "description": "Send this value as `after` to read the following lines."
+          },
+          "available": {
+            "type": "boolean",
+            "description": "False when the operation has no deployment output."
+          },
+          "complete": {
+            "type": "boolean",
+            "description": "True when the operation has finished and every line up to the cursor has been returned."
+          },
+          "operationStatus": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ContainerOperationStatus"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lines",
+          "cursor",
+          "available",
+          "complete",
+          "operationStatus"
+        ]
+      },
+      "LogoutResponseDto": {
+        "type": "object",
+        "properties": {
+          "revoked": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "revoked"
+        ]
+      },
+      "OperationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "description": "Operation type, for example REDEPLOY, START, STOP or RESTART."
+          },
+          "status": {
+            "type": "string",
+            "description": "PENDING, IN_PROGRESS, SUCCEEDED or FAILED."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "failureCode": {
+            "type": "string",
+            "enum": [
+              "OPERATION_FAILED"
+            ],
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "resourceId",
+          "type",
+          "status",
+          "createdAt",
+          "startedAt",
+          "completedAt",
+          "updatedAt",
+          "failureCode"
+        ]
+      },
+      "ProfileResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "tokenId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "tokenId",
+          "expiresAt"
+        ]
+      },
+      "RedeployContainerResponseDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "The operation was accepted. Completion is asynchronous."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Operation identifier."
+          },
+          "deploymentId": {
+            "type": "string",
+            "description": "Identifier of the queued deployment."
+          }
+        },
+        "required": [
+          "accepted",
+          "operationId",
+          "deploymentId"
+        ]
+      },
+      "StatusApprovalRequestDto": {
+        "type": "object",
+        "properties": {
+          "approvalCode": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          }
+        },
+        "required": [
+          "approvalCode"
+        ]
+      },
+      "StatusApprovalResponseDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "approved",
+              "denied",
+              "expired"
+            ]
+          }
+        },
+        "required": [
+          "state"
+        ]
+      }
+    }
+  }
+}
