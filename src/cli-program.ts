@@ -74,6 +74,78 @@ const runContainerCommand = async ({
   });
 };
 
+type DatabaseCommandOptions = {
+  project: string;
+  apiUrl?: string;
+  server?: string;
+  plan: string;
+  engineVersion?: string;
+  yes?: boolean;
+  json?: boolean;
+  wait?: boolean;
+  debug?: boolean;
+  timeout: number;
+};
+
+const databaseDescriptions = {
+  rdb: 'Create Relational Database (PostgreSQL) resources',
+  mdb: 'Create Memory Database (Redis) resources',
+};
+
+const addDatabaseCommands = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
+  for (const kind of ['rdb', 'mdb'] as const) {
+    const database = program.command(kind).description(databaseDescriptions[kind]);
+    database.action(() => {
+      database.outputHelp();
+    });
+    database
+      .command('options')
+      .description('List plans, prices, servers and versions you can use in a project')
+      .requiredOption('--project <uuid>', 'Project UUID (not slug)')
+      .option('--json', 'Print the options as JSON')
+      .action(async (_options, command: Command) => {
+        const options = command.optsWithGlobals<DatabaseCommandOptions>();
+        const { listDatabaseOptions } = await import('./database-provisioning.js');
+        await listDatabaseOptions({
+          kind,
+          project: options.project,
+          apiUrl: options.apiUrl,
+          json: options.json === true,
+          debug: options.debug === true,
+          signal,
+        });
+      });
+    database
+      .command('create')
+      .description('Review the price, confirm and create; returns acceptance, not completion')
+      .argument('<name>', 'Resource name, unique within the workspace; cannot be changed')
+      .requiredOption('--project <uuid>', 'Project UUID (not slug)')
+      .requiredOption('--plan <plan>', 'Plan name or ID from the options command')
+      .option('--server <server>', 'Server name or ID; optional when one server offers the plan')
+      .option('--engine-version <version>', 'Engine version or ID; defaults to the default version')
+      .option('--yes', 'Create without the confirmation prompt')
+      .option('--json', 'Print the proposal and result as JSON (requires --yes)')
+      .option('--wait', 'Wait until the operation finishes; exit 1 if it fails')
+      .addOption(waitTimeoutOption())
+      .action(async (name: string, _options, command: Command) => {
+        const options = command.optsWithGlobals<DatabaseCommandOptions>();
+        const { createDatabase } = await import('./database-provisioning.js');
+        await createDatabase({
+          kind,
+          name,
+          project: options.project,
+          selection: { server: options.server, plan: options.plan, engineVersion: options.engineVersion },
+          apiUrl: options.apiUrl,
+          yes: options.yes === true,
+          json: options.json === true,
+          debug: options.debug === true,
+          waitTimeoutSeconds: options.wait === true ? options.timeout : null,
+          signal,
+        });
+      });
+  }
+};
+
 const selectionCommand = (command: Command) =>
   command
     .option('--workspace <uuid>', 'Workspace ID')
@@ -83,7 +155,7 @@ const selectionCommand = (command: Command) =>
 export const createProgram = (signal: AbortSignal, runtimeCommand: string[], hasSeparator: boolean) => {
   const program = new Command()
     .name('rdc')
-    .description('RDC Cloud CLI — manage Envault secrets and Container Engine deployments.')
+    .description('RDC Cloud CLI — manage Envault secrets, Container Engine deployments and databases.')
     .version(cliVersion)
     .configureHelp({ showGlobalOptions: true })
     .option('--api-url <url>', 'Developer API endpoint')
@@ -92,7 +164,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
     .showHelpAfterError()
     .addHelpText(
       'after',
-      '\nExamples:\n  rdc login\n  rdc ce redeploy <resource> --project <project-uuid> --image-tag v1.2.0 --wait --logs\n  rdc ce restart <resource> --project <project-uuid>\n  rdc secret configure\n  rdc secret runtime -- npm run dev\n\nEnvironment:\n  RDC_TOKEN  Use an access token instead of the saved login (default RDC API only).\n             Not saved or passed to runtime children. Unset it before rdc login.\n  RDC_NO_UPDATE_CHECK  Set to 1 to stop the daily update check in interactive terminals.\n\nDocumentation: https://docs.redredgroup.com',
+      '\nExamples:\n  rdc login\n  rdc ce redeploy <resource> --project <project-uuid> --image-tag v1.2.0 --wait --logs\n  rdc ce restart <resource> --project <project-uuid>\n  rdc rdb options --project <project-uuid>\n  rdc rdb create app-database --project <project-uuid> --plan <plan>\n  rdc secret configure\n  rdc secret runtime -- npm run dev\n\nEnvironment:\n  RDC_TOKEN  Use an access token instead of the saved login (default RDC API only).\n             Not saved or passed to runtime children. Unset it before rdc login.\n  RDC_NO_UPDATE_CHECK  Set to 1 to stop the daily update check in interactive terminals.\n\nDocumentation: https://docs.redredgroup.com',
     );
 
   program.hook('preAction', (_root, command) => {
@@ -163,6 +235,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       await runContainerCommand({ action, resourceId, command, signal });
     });
   }
+  addDatabaseCommands({ program, signal });
   const secret = program
     .command('secret')
     .aliases(['secrets', 'envault'])
