@@ -713,6 +713,278 @@
           "operations"
         ]
       }
+    },
+    "/v1/projects/{projectId}/provisioning/relational-databases/options": {
+      "get": {
+        "operationId": "listRelationalDatabaseOptions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisioningOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List servers, plans and versions for a new relational database",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/memory-databases/options": {
+      "get": {
+        "operationId": "listMemoryDatabaseOptions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisioningOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List servers, plans and versions for a new memory database",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/relational-databases/proposals": {
+      "post": {
+        "description": "Validates the configuration, price and capacity and returns a single-use proposal that expires in 15 minutes. Nothing is created or charged.",
+        "operationId": "prepareRelationalDatabaseProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareDatabaseProposalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Prepare a relational database proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/memory-databases/proposals": {
+      "post": {
+        "description": "Validates the configuration, price and capacity and returns a single-use proposal that expires in 15 minutes. Nothing is created or charged.",
+        "operationId": "prepareMemoryDatabaseProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareDatabaseProposalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Prepare a memory database proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/relational-databases/proposals/{proposalId}/create": {
+      "post": {
+        "description": "Creates the resource from an unexpired proposal after rechecking permission, billing, capacity and price. Retrying with the same proposal returns the original result. Returns acceptance, not completion.",
+        "operationId": "createRelationalDatabaseFromProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "description": "Proposal ID returned by the proposal endpoint.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFromProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a relational database from a proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/memory-databases/proposals/{proposalId}/create": {
+      "post": {
+        "description": "Creates the resource from an unexpired proposal after rechecking permission, billing, capacity and price. Retrying with the same proposal returns the original result. Returns acceptance, not completion.",
+        "operationId": "createMemoryDatabaseFromProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "description": "Proposal ID returned by the proposal endpoint.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFromProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a memory database from a proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
     }
   },
   "components": {
@@ -898,6 +1170,112 @@
           "verificationUri",
           "expiresIn",
           "interval"
+        ]
+      },
+      "CreateFromProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Creation was accepted. Completion is asynchronous."
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Created resource ID."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Creation operation ID. Check its status to follow completion."
+          }
+        },
+        "required": [
+          "accepted",
+          "resourceId",
+          "operationId"
+        ]
+      },
+      "DatabaseProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Single-use proposal ID. Pass it to the create endpoint."
+          },
+          "name": {
+            "type": "string",
+            "description": "Resource name."
+          },
+          "serverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "cpuCores": {
+            "type": "number"
+          },
+          "memoryMb": {
+            "type": "number"
+          },
+          "diskGb": {
+            "type": "number",
+            "nullable": true
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "hourlyPrice": {
+            "type": "string",
+            "description": "Hourly price as a decimal string."
+          },
+          "monthlyEstimate": {
+            "type": "string",
+            "description": "Estimated price for 730 hours."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The proposal cannot be used after this time."
+          }
+        },
+        "required": [
+          "proposalId",
+          "name",
+          "serverId",
+          "serverName",
+          "planId",
+          "planName",
+          "cpuCores",
+          "memoryMb",
+          "diskGb",
+          "versionId",
+          "engine",
+          "version",
+          "hourlyPrice",
+          "monthlyEstimate",
+          "currency",
+          "expiresAt"
         ]
       },
       "DownloadSecretsResponseDto": {
@@ -1092,6 +1470,37 @@
           "failureCode"
         ]
       },
+      "PrepareDatabaseProposalRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$",
+            "description": "Resource name, unique within the workspace. Cannot be changed later."
+          },
+          "serverId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Server ID from the options endpoint."
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan ID offered on the selected server."
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Engine version ID from the options endpoint."
+          }
+        },
+        "required": [
+          "name",
+          "serverId",
+          "planId",
+          "versionId"
+        ]
+      },
       "ProfileResponseDto": {
         "type": "object",
         "properties": {
@@ -1122,6 +1531,125 @@
           "name",
           "tokenId",
           "expiresAt"
+        ]
+      },
+      "ProvisioningOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "servers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningServerDto"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningPlanDto"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningVersionDto"
+            }
+          }
+        },
+        "required": [
+          "servers",
+          "plans",
+          "versions"
+        ]
+      },
+      "ProvisioningPlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cpuCores": {
+            "type": "number"
+          },
+          "memoryMb": {
+            "type": "number"
+          },
+          "diskGb": {
+            "type": "number",
+            "nullable": true
+          },
+          "hourlyPrice": {
+            "type": "string",
+            "description": "Hourly price as a decimal string."
+          },
+          "monthlyEstimate": {
+            "type": "string",
+            "description": "Estimated price for 730 hours."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "serverIds": {
+            "description": "Servers that offer this plan.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cpuCores",
+          "memoryMb",
+          "diskGb",
+          "hourlyPrice",
+          "monthlyEstimate",
+          "currency",
+          "serverIds"
+        ]
+      },
+      "ProvisioningServerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ProvisioningVersionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "engine",
+          "version",
+          "isDefault"
         ]
       },
       "RedeployContainerResponseDto": {
