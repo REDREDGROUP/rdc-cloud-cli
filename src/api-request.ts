@@ -48,3 +48,19 @@ export const readErrorDetail = async (response: Response) => {
     suggestedRoles,
   };
 };
+
+export const getPermissionGuidance = ({
+  requiredPermission,
+  suggestedRoles,
+}: {
+  requiredPermission: string;
+  suggestedRoles: string[];
+}) => {
+  const missing = `Missing permission: ${requiredPermission}.`;
+
+  if (suggestedRoles.length === 0) {
+    return `${missing} Ask a workspace or project admin to grant a role that includes it.`;
+  }
+
+  return `${missing} Roles that include it, narrowest first: ${suggestedRoles.join(', ')}. Ask a workspace or project admin to grant one.`;
+};

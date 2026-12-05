@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readErrorDetail, requestApi, writeDebug } from './api-request.js';
+import { getPermissionGuidance, readErrorDetail, requestApi, writeDebug } from './api-request.js';
 import { followDeploymentLogs } from './container-deployment-logs.js';
 import { waitForOperation } from './container-operation-wait.js';
 import { requestCredentials } from './request-credentials.js';
@@ -55,22 +55,6 @@ const validateTarget = ({
   if (imageTag !== null && !IMAGE_TAG_PATTERN.test(imageTag)) {
     throw new Error('Specify --image-tag as a registry tag: letters, digits, _, . or -, up to 128 characters.');
   }
-};
-
-const getPermissionGuidance = ({
-  requiredPermission,
-  suggestedRoles,
-}: {
-  requiredPermission: string;
-  suggestedRoles: string[];
-}) => {
-  const missing = `Missing permission: ${requiredPermission}.`;
-
-  if (suggestedRoles.length === 0) {
-    return `${missing} Ask a workspace or project admin to grant a role that includes it.`;
-  }
-
-  return `${missing} Roles that include it, narrowest first: ${suggestedRoles.join(', ')}. Ask a workspace or project admin to grant one.`;
 };
 
 const getFailureMessage = ({

@@ -24,7 +24,7 @@ test('root and nested help succeed without accessing credential storage', () => 
   assert.equal(run(['--version']).status, 0);
   assert.match(
     run([]).stdout,
-    /Usage: rdc <group> <command>[\s\S]*Account:[\s\S]*login[\s\S]*Compute:[\s\S]*ce[\s\S]*Secrets:[\s\S]*secret[\s\S]*CLI:[\s\S]*help \[command\]/,
+    /Usage: rdc <group> <command>[\s\S]*Account:[\s\S]*login[\s\S]*Compute:[\s\S]*ce[\s\S]*Data:[\s\S]*rdb[\s\S]*mdb[\s\S]*Secrets:[\s\S]*secret[\s\S]*CLI:[\s\S]*help \[command\]/,
   );
   assert.match(
     run(['secret']).stdout,
