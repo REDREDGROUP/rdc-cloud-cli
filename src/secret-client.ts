@@ -20,8 +20,12 @@ const forbiddenMessages: Record<string, string> = {
 const knownMessages: Record<string, string> = {
   IAM_PERMISSION_DENIED: 'You do not have the Envault permission for this action. Ask a workspace administrator.',
   ENVAULT_ENVIRONMENT_NOT_FOUND: 'Envault group or environment not found. Check --scope, --group and --environment.',
-  SECRET_REVISION_CONFLICT: 'Another change updated one of these keys. Run rdc secret list and try again.',
-  SECRET_NAME_EXISTS: 'A key with this name was created at the same time. Run the command again.',
+  SECRET_REVISION_CONFLICT: 'Another change updated one of these keys. Check rdc secret history and try again.',
+  SECRET_NAME_EXISTS: 'A live key already uses this name. Delete or rename it first, or run the command again.',
+  SECRET_NOT_FOUND: 'One of these keys was not found in the selected environment. Nothing was changed.',
+  SECRET_VERSION_UNAVAILABLE: 'The earlier value is no longer stored. Values are kept for 90 days.',
+  ENVAULT_CHANGE_NOT_FOUND: 'Change not found in the selected environment. Check rdc secret history.',
+  ENVAULT_CHANGE_NOT_REVERTIBLE: 'This change cannot be reverted.',
   ENVAULT_INHERITED_KEY_CONFLICT:
     'A key with this name already comes from a connected shared environment. Change it there or use another name.',
   RESOURCE_REFERENCE_PERMISSION_DENIED: 'A value references a resource field you do not have permission to read.',

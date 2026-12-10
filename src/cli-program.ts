@@ -16,6 +16,8 @@ type SelectionOptions = {
   json?: boolean;
   fromFile?: string;
   description?: string;
+  yes?: boolean;
+  limit?: number;
 };
 
 type ContainerCommandOptions = {
@@ -82,6 +84,17 @@ const selectionCommand = (command: Command) =>
     .option('--workspace <uuid>', 'Workspace ID')
     .option('--group <name>', 'Envault group')
     .option('--environment <name>', 'Envault environment');
+
+const parseHistoryLimit = (value: string) => {
+  const limit = Number(value);
+  const isValidLimit = Number.isInteger(limit) && limit >= 1 && limit <= 100;
+
+  if (!isValidLimit) {
+    throw new InvalidArgumentError('Use a whole number from 1 to 100.');
+  }
+
+  return limit;
+};
 
 const scopeOption = () =>
   new Option('--scope <scope>', 'Secret scope (default: application)').choices([
@@ -176,7 +189,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
   const secret = program
     .command('secret')
     .aliases(['secrets', 'envault'])
-    .description('Configure, list, set, download and inject Envault secrets')
+    .description('Configure, list, set, delete, restore, download and inject Envault secrets')
     .addHelpText(
       'after',
       '\nSelections are saved under ~/.rdc for the current directory. Subfolders inherit the nearest selection.',
@@ -216,6 +229,44 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const options = command.optsWithGlobals<SelectionOptions>();
       const { setSecrets } = await import('./secret-set.js');
       await setSecrets({ ...options, key, json: options.json === true, signal });
+    });
+  selectionCommand(secret.command('delete').description('Delete keys by name; restorable for 90 days'))
+    .argument('<keys...>', 'Key names to delete together')
+    .addOption(scopeOption())
+    .option('--yes', 'Delete without a confirmation prompt')
+    .option('--json', 'Print the deleted key names as JSON')
+    .action(async (keys: string[], _options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { deleteSecrets } = await import('./secret-history.js');
+      await deleteSecrets({ ...options, names: keys, yes: options.yes === true, json: options.json === true, signal });
+    });
+  selectionCommand(secret.command('restore').description('Restore deleted keys by name with their last value'))
+    .argument('<keys...>', 'Key names to restore')
+    .addOption(scopeOption())
+    .option('--json', 'Print the restored key names as JSON')
+    .action(async (keys: string[], _options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { restoreSecrets } = await import('./secret-history.js');
+      await restoreSecrets({ ...options, names: keys, json: options.json === true, signal });
+    });
+  selectionCommand(secret.command('history').description('List who changed secrets, when and from where'))
+    .addOption(scopeOption())
+    .addOption(new Option('--limit <count>', 'Number of changes to show').default(20).argParser(parseHistoryLimit))
+    .option('--json', 'Print changes as JSON')
+    .action(async (_options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { listSecretHistory } = await import('./secret-history.js');
+      await listSecretHistory({ ...options, limit: options.limit ?? 20, json: options.json === true, signal });
+    });
+  selectionCommand(secret.command('rollback').description('Revert a change from rdc secret history as a new change'))
+    .argument('<change-id>', 'Change ID from rdc secret history')
+    .addOption(scopeOption())
+    .option('--yes', 'Revert without a confirmation prompt')
+    .option('--json', 'Print the new change ID as JSON')
+    .action(async (changeId: string, _options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { rollbackChange } = await import('./secret-history.js');
+      await rollbackChange({ ...options, changeId, yes: options.yes === true, json: options.json === true, signal });
     });
   selectionCommand(secret.command('download').description('Download secrets to a file or standard output'))
     .option('--scope <scope>', 'Secret scope')
