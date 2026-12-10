@@ -17,6 +17,20 @@ const forbiddenMessages: Record<string, string> = {
   ENVAULT_APPROVAL_INVALID: 'The approval is invalid, expired or already used. Run the command again.',
 };
 
+const knownMessages: Record<string, string> = {
+  IAM_PERMISSION_DENIED: 'You do not have the Envault permission for this action. Ask a workspace administrator.',
+  ENVAULT_ENVIRONMENT_NOT_FOUND: 'Envault group or environment not found. Check --scope, --group and --environment.',
+  SECRET_REVISION_CONFLICT: 'Another change updated one of these keys. Run rdc secret list and try again.',
+  SECRET_NAME_EXISTS: 'A key with this name was created at the same time. Run the command again.',
+  ENVAULT_INHERITED_KEY_CONFLICT:
+    'A key with this name already comes from a connected shared environment. Change it there or use another name.',
+  RESOURCE_REFERENCE_PERMISSION_DENIED: 'A value references a resource field you do not have permission to read.',
+  RESOURCE_REFERENCE_NOT_FOUND: 'A value references a resource that does not exist.',
+  RESOURCE_REFERENCE_INVALID: 'A value contains an invalid resource reference.',
+  ENVAULT_REFERENCE_NOT_FOUND: 'A value references a shared secret that does not exist.',
+  ENVAULT_REFERENCE_INVALID: 'A value contains an invalid shared secret reference.',
+};
+
 export const secretClient = async ({ apiUrl, signal }: { apiUrl?: string; signal: AbortSignal }) => {
   const credentials = await requestCredentials(apiUrl);
   const endpoint = credentials.endpoint;
@@ -30,7 +44,7 @@ export const secretClient = async ({ apiUrl, signal }: { apiUrl?: string; signal
     path: string;
     schema: z.ZodType<T>;
     method?: string;
-    body?: Record<string, string>;
+    body?: Record<string, unknown>;
     headers?: Record<string, string>;
   }) => {
     const contentType: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {};
@@ -61,6 +75,11 @@ export const secretClient = async ({ apiUrl, signal }: { apiUrl?: string; signal
       const known = response.status === 403 && code ? forbiddenMessages[code] : undefined;
       if (known) {
         throw new Error(known);
+      }
+
+      const message = code ? knownMessages[code] : undefined;
+      if (message) {
+        throw new Error(message);
       }
 
       if (response.status === 429 && code === 'ENVAULT_APPROVAL_RATE_LIMITED') {
