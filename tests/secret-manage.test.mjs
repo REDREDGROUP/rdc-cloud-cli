@@ -233,3 +233,63 @@ test('secret set explains conflicts and refuses service account tokens', async (
     await fixture.close();
   }
 });
+
+test('secret history, delete, restore and rollback call the Developer API', async () => {
+  const fixture = await startFixture();
+  try {
+    const changeId = '44444444-4444-4444-8444-444444444444';
+    fixture.responses.push(
+      {
+        status: 200,
+        body: {
+          items: [
+            {
+              id: changeId,
+              kind: 'SAVE',
+              source: 'MCP',
+              actor: { id: '55555555-5555-4555-8555-555555555555', name: 'Fixture', email: 'fixture@example.test' },
+              revertedChangeId: null,
+              secrets: [{ name: 'API_URL', action: 'UPDATE', revision: 2 }],
+              createdAt: '2026-12-10T00:00:00.000Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      },
+      { status: 200, body: { deleted: ['API_URL'], changeId } },
+      { status: 200, body: { restored: ['API_URL'], changeId } },
+      { status: 200, body: { changeId } },
+    );
+
+    const history = await fixture.run(['secret', 'history', ...selection, '--limit', '5']);
+    const unconfirmed = await fixture.run(['secret', 'delete', 'API_URL', ...selection]);
+    const deleted = await fixture.run(['secret', 'delete', 'API_URL', ...selection, '--yes']);
+    const restored = await fixture.run(['secret', 'restore', 'API_URL', ...selection]);
+    const rolledBack = await fixture.run(['secret', 'rollback', changeId, ...selection, '--yes', '--json']);
+    const invalid = await fixture.run(['secret', 'rollback', 'not-a-change', ...selection, '--yes']);
+
+    assert.equal(history.code, 0, history.stderr);
+    assert.match(history.stdout, /save via mcp by fixture@example\.test/);
+    assert.match(history.stdout, /API_URL \(update\)/);
+    assert.equal(fixture.requests[0].url.pathname, `/v1/workspaces/${workspace}/envault/secrets/changes`);
+    assert.equal(fixture.requests[0].url.searchParams.get('limit'), '5');
+    assert.equal(unconfirmed.code, 1);
+    assert.match(unconfirmed.stderr, /Pass --yes/);
+    assert.equal(deleted.stdout, 'Deleted API_URL\n');
+    assert.equal(fixture.requests[1].method, 'POST');
+    assert.equal(fixture.requests[1].url.pathname, `/v1/workspaces/${workspace}/envault/secrets/delete`);
+    assert.deepEqual(JSON.parse(fixture.requests[1].body), { names: ['API_URL'] });
+    assert.equal(restored.stdout, 'Restored API_URL\n');
+    assert.equal(fixture.requests[2].url.pathname, `/v1/workspaces/${workspace}/envault/secrets/restore`);
+    assert.deepEqual(JSON.parse(rolledBack.stdout), { changeId });
+    assert.equal(
+      fixture.requests[3].url.pathname,
+      `/v1/workspaces/${workspace}/envault/secrets/changes/${changeId}/rollback`,
+    );
+    assert.equal(invalid.code, 1);
+    assert.match(invalid.stderr, /change ID/);
+    assert.equal(fixture.requests.length, 4);
+  } finally {
+    await fixture.close();
+  }
+});
