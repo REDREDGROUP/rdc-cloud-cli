@@ -249,7 +249,10 @@ test('secret history, delete, restore and rollback call the Developer API', asyn
               source: 'MCP',
               actor: { id: '55555555-5555-4555-8555-555555555555', name: 'Fixture', email: 'fixture@example.test' },
               revertedChangeId: null,
-              secrets: [{ name: 'API_URL', action: 'UPDATE', revision: 2 }],
+              secrets: [
+                { name: 'API_URL', previousName: null, action: 'UPDATE', revision: 2 },
+                { name: 'NEW_NAME', previousName: 'OLD_NAME', action: 'UPDATE', revision: 3 },
+              ],
               createdAt: '2026-12-10T00:00:00.000Z',
             },
           ],
@@ -271,6 +274,7 @@ test('secret history, delete, restore and rollback call the Developer API', asyn
     assert.equal(history.code, 0, history.stderr);
     assert.match(history.stdout, /save via mcp by fixture@example\.test/);
     assert.match(history.stdout, /API_URL \(update\)/);
+    assert.match(history.stdout, /OLD_NAME -> NEW_NAME \(update\)/);
     assert.equal(fixture.requests[0].url.pathname, `/v1/workspaces/${workspace}/envault/secrets/changes`);
     assert.equal(fixture.requests[0].url.searchParams.get('limit'), '5');
     assert.equal(unconfirmed.code, 1);

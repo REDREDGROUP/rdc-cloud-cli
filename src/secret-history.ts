@@ -19,7 +19,9 @@ const changeSchema = z.object({
   source: z.string(),
   actor: z.object({ id: z.uuid(), name: z.string().nullable(), email: z.string().nullable() }).nullable(),
   revertedChangeId: z.uuid().nullable(),
-  secrets: z.array(z.object({ name: z.string(), action: z.string(), revision: z.number() })),
+  secrets: z.array(
+    z.object({ name: z.string(), previousName: z.string().nullable(), action: z.string(), revision: z.number() }),
+  ),
   createdAt: z.string(),
 });
 const changesSchema = z.object({ items: z.array(changeSchema), nextCursor: z.uuid().nullable() });
@@ -84,8 +86,15 @@ const formatActor = (actor: z.infer<typeof changeSchema>['actor']) => {
   return actor.email ?? actor.name ?? actor.id;
 };
 
+const formatKey = (secret: z.infer<typeof changeSchema>['secrets'][number]) => {
+  const isRenamed = secret.previousName !== null;
+  const name = isRenamed ? `${secret.previousName} -> ${secret.name}` : secret.name;
+
+  return `${name} (${secret.action.toLowerCase()})`;
+};
+
 const formatChange = (change: z.infer<typeof changeSchema>) => {
-  const keys = change.secrets.map((secret) => `${secret.name} (${secret.action.toLowerCase()})`).join(', ');
+  const keys = change.secrets.map(formatKey).join(', ');
 
   return `${change.createdAt}  ${change.id}  ${change.kind.toLowerCase()} via ${change.source.toLowerCase()} by ${formatActor(change.actor)}\n  ${keys}`;
 };
