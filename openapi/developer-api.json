@@ -392,6 +392,474 @@
         ]
       }
     },
+    "/v1/workspaces/{workspaceId}/envault/secrets": {
+      "get": {
+        "operationId": "listEnvaultSecrets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "description": "application or shared for one group environment; workspace-defaults for every application.",
+            "schema": {
+              "$ref": "#/components/schemas/EnvaultSecretTargetScope"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "Group name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "description": "Environment name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size. Defaults to 100.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvaultSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List Envault secret key names without values",
+        "tags": [
+          "envault"
+        ]
+      },
+      "put": {
+        "operationId": "setEnvaultSecrets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "description": "application or shared for one group environment; workspace-defaults for every application.",
+            "schema": {
+              "$ref": "#/components/schemas/EnvaultSecretTargetScope"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "Group name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "description": "Environment name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetEnvaultSecretsRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SetEnvaultSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create or replace Envault secret values by key name, all or nothing",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/secrets/changes": {
+      "get": {
+        "operationId": "listEnvaultSecretChanges",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "description": "application or shared for one group environment; workspace-defaults for every application.",
+            "schema": {
+              "$ref": "#/components/schemas/EnvaultSecretTargetScope"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "Group name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "description": "Environment name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size. Defaults to 20.",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "nextCursor from the previous page.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListEnvaultSecretChangesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List Envault secret changes, newest first",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/secrets/delete": {
+      "post": {
+        "operationId": "deleteEnvaultSecrets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "description": "application or shared for one group environment; workspace-defaults for every application.",
+            "schema": {
+              "$ref": "#/components/schemas/EnvaultSecretTargetScope"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "Group name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "description": "Environment name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvaultSecretNamesRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteEnvaultSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Delete Envault secrets by key name, all or nothing",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/secrets/restore": {
+      "post": {
+        "operationId": "restoreEnvaultSecrets",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "description": "application or shared for one group environment; workspace-defaults for every application.",
+            "schema": {
+              "$ref": "#/components/schemas/EnvaultSecretTargetScope"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "Group name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "description": "Environment name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnvaultSecretNamesRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestoreEnvaultSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Restore deleted Envault secrets by key name",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/envault/secrets/changes/{changeId}/rollback": {
+      "post": {
+        "operationId": "rollbackEnvaultSecretChange",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "changeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "scope",
+            "required": true,
+            "in": "query",
+            "description": "application or shared for one group environment; workspace-defaults for every application.",
+            "schema": {
+              "$ref": "#/components/schemas/EnvaultSecretTargetScope"
+            }
+          },
+          {
+            "name": "group",
+            "required": false,
+            "in": "query",
+            "description": "Group name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "environment",
+            "required": false,
+            "in": "query",
+            "description": "Environment name. Required for application and shared.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RollbackEnvaultSecretChangeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Revert an Envault secret change",
+        "tags": [
+          "envault"
+        ]
+      }
+    },
     "/v1/projects/{projectId}/compute/containers/{resourceId}/redeploy": {
       "post": {
         "description": "Uses saved configuration and Envault bindings. Returns acceptance, not completion. Do not automatically retry after a timeout.",
@@ -713,6 +1181,414 @@
           "operations"
         ]
       }
+    },
+    "/v1/projects/{projectId}/provisioning/relational-databases/options": {
+      "get": {
+        "operationId": "listRelationalDatabaseOptions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisioningOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List servers, plans and versions for a new relational database",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/memory-databases/options": {
+      "get": {
+        "operationId": "listMemoryDatabaseOptions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisioningOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List servers, plans and versions for a new memory database",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/relational-databases/proposals": {
+      "post": {
+        "description": "Validates the configuration, price and capacity and returns a single-use proposal that expires in 15 minutes. Nothing is created or charged.",
+        "operationId": "prepareRelationalDatabaseProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareDatabaseProposalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Prepare a relational database proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/memory-databases/proposals": {
+      "post": {
+        "description": "Validates the configuration, price and capacity and returns a single-use proposal that expires in 15 minutes. Nothing is created or charged.",
+        "operationId": "prepareMemoryDatabaseProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareDatabaseProposalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Prepare a memory database proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/relational-databases/proposals/{proposalId}/create": {
+      "post": {
+        "description": "Creates the resource from an unexpired proposal after rechecking permission, billing, capacity and price. Retrying with the same proposal returns the original result. Returns acceptance, not completion.",
+        "operationId": "createRelationalDatabaseFromProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "description": "Proposal ID returned by the proposal endpoint.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFromProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a relational database from a proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/memory-databases/proposals/{proposalId}/create": {
+      "post": {
+        "description": "Creates the resource from an unexpired proposal after rechecking permission, billing, capacity and price. Retrying with the same proposal returns the original result. Returns acceptance, not completion.",
+        "operationId": "createMemoryDatabaseFromProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "description": "Proposal ID returned by the proposal endpoint.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFromProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a memory database from a proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/containers/options": {
+      "get": {
+        "operationId": "listContainerOptions",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List servers and plans for a new container",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/containers/proposals": {
+      "post": {
+        "description": "Validates an image-based application, plan and server and returns a single-use proposal with its price that expires in 15 minutes. Nothing is created or charged.",
+        "operationId": "prepareContainerProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrepareContainerProposalRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContainerProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Prepare a container proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/provisioning/containers/proposals/{proposalId}/create": {
+      "post": {
+        "description": "Creates the container from an unexpired proposal after rechecking permission, billing, capacity and image access. Retrying after success returns the original result. Returns acceptance, not completion.",
+        "operationId": "createContainerFromProposal",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "description": "Project UUID.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "proposalId",
+            "required": true,
+            "in": "path",
+            "description": "Proposal ID returned by the proposal endpoint.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateFromProposalResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Create a container from a proposal",
+        "tags": [
+          "provisioning"
+        ]
+      }
     }
   },
   "components": {
@@ -842,6 +1718,103 @@
           "CANCELLED"
         ]
       },
+      "ContainerOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "servers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningServerDto"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningPlanDto"
+            }
+          }
+        },
+        "required": [
+          "servers",
+          "plans"
+        ]
+      },
+      "ContainerProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Single-use proposal ID. Pass it to the create endpoint."
+          },
+          "name": {
+            "type": "string",
+            "description": "Resource name."
+          },
+          "imageName": {
+            "type": "string"
+          },
+          "imageTag": {
+            "type": "string"
+          },
+          "port": {
+            "type": "number"
+          },
+          "serverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "cpuCores": {
+            "type": "number"
+          },
+          "memoryMb": {
+            "type": "number"
+          },
+          "hourlyPrice": {
+            "type": "string",
+            "description": "Hourly price as a decimal string."
+          },
+          "monthlyEstimate": {
+            "type": "string",
+            "description": "Estimated price for 730 hours."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The proposal cannot be used after this time."
+          }
+        },
+        "required": [
+          "proposalId",
+          "name",
+          "imageName",
+          "imageTag",
+          "port",
+          "serverId",
+          "serverName",
+          "planId",
+          "planName",
+          "cpuCores",
+          "memoryMb",
+          "hourlyPrice",
+          "monthlyEstimate",
+          "currency",
+          "expiresAt"
+        ]
+      },
       "CreateApprovalRequestDto": {
         "type": "object",
         "properties": {
@@ -900,6 +1873,131 @@
           "interval"
         ]
       },
+      "CreateFromProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean",
+            "description": "Creation was accepted. Completion is asynchronous."
+          },
+          "resourceId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Created resource ID."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Creation operation ID. Check its status to follow completion."
+          }
+        },
+        "required": [
+          "accepted",
+          "resourceId",
+          "operationId"
+        ]
+      },
+      "DatabaseProposalResponseDto": {
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Single-use proposal ID. Pass it to the create endpoint."
+          },
+          "name": {
+            "type": "string",
+            "description": "Resource name."
+          },
+          "serverId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "serverName": {
+            "type": "string"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "cpuCores": {
+            "type": "number"
+          },
+          "memoryMb": {
+            "type": "number"
+          },
+          "diskGb": {
+            "type": "number",
+            "nullable": true
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "hourlyPrice": {
+            "type": "string",
+            "description": "Hourly price as a decimal string."
+          },
+          "monthlyEstimate": {
+            "type": "string",
+            "description": "Estimated price for 730 hours."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The proposal cannot be used after this time."
+          }
+        },
+        "required": [
+          "proposalId",
+          "name",
+          "serverId",
+          "serverName",
+          "planId",
+          "planName",
+          "cpuCores",
+          "memoryMb",
+          "diskGb",
+          "versionId",
+          "engine",
+          "version",
+          "hourlyPrice",
+          "monthlyEstimate",
+          "currency",
+          "expiresAt"
+        ]
+      },
+      "DeleteEnvaultSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "deleted",
+          "changeId"
+        ]
+      },
       "DownloadSecretsResponseDto": {
         "type": "object",
         "properties": {
@@ -912,6 +2010,215 @@
         },
         "required": [
           "secrets"
+        ]
+      },
+      "EnvaultSecretChangeActorDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ]
+      },
+      "EnvaultSecretChangeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Send to the rollback route to revert this change."
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EnvaultSecretChangeKind"
+              }
+            ]
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EnvaultSecretChangeSource"
+              }
+            ]
+          },
+          "actor": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EnvaultSecretChangeActorDto"
+              }
+            ]
+          },
+          "revertedChangeId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "secrets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvaultSecretChangeKeyDto"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "source",
+          "actor",
+          "revertedChangeId",
+          "secrets",
+          "createdAt"
+        ]
+      },
+      "EnvaultSecretChangeKeyDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "previousName": {
+            "type": "string",
+            "nullable": true,
+            "description": "Name before this change when the change renamed the key; null otherwise."
+          },
+          "action": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EnvaultSecretVersionAction"
+              }
+            ]
+          },
+          "revision": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "previousName",
+          "action",
+          "revision"
+        ]
+      },
+      "EnvaultSecretChangeKind": {
+        "type": "string",
+        "enum": [
+          "SAVE",
+          "IMPORT",
+          "DELETE",
+          "RESTORE",
+          "ROLLBACK",
+          "BASELINE"
+        ]
+      },
+      "EnvaultSecretChangeSource": {
+        "type": "string",
+        "enum": [
+          "CONSOLE",
+          "MCP",
+          "CLI",
+          "SYSTEM"
+        ]
+      },
+      "EnvaultSecretMetadataDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "nullable": true
+          },
+          "visibility": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/EnvaultSecretVisibility"
+              }
+            ]
+          },
+          "revision": {
+            "type": "number"
+          },
+          "inheritedFrom": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shared environment the key is inherited from, or null for keys stored here."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "visibility",
+          "revision",
+          "inheritedFrom",
+          "updatedAt"
+        ]
+      },
+      "EnvaultSecretNamesRequestDto": {
+        "type": "object",
+        "properties": {
+          "names": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Key names; each at most once.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "names"
+        ]
+      },
+      "EnvaultSecretTargetScope": {
+        "type": "string",
+        "enum": [
+          "application",
+          "shared",
+          "workspace-defaults"
+        ]
+      },
+      "EnvaultSecretVersionAction": {
+        "type": "string",
+        "enum": [
+          "CREATE",
+          "UPDATE",
+          "DELETE",
+          "RESTORE"
+        ]
+      },
+      "EnvaultSecretVisibility": {
+        "type": "string",
+        "enum": [
+          "MASKED",
+          "VISIBLE",
+          "RESTRICTED"
         ]
       },
       "ExchangeDeviceTokenRequestDto": {
@@ -1019,6 +2326,48 @@
           "operationStatus"
         ]
       },
+      "ListEnvaultSecretChangesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Newest first. Values are never returned.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvaultSecretChangeDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ListEnvaultSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "Key metadata in name order. Values are never returned.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EnvaultSecretMetadataDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
       "LogoutResponseDto": {
         "type": "object",
         "properties": {
@@ -1092,6 +2441,83 @@
           "failureCode"
         ]
       },
+      "PrepareContainerProposalRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$",
+            "description": "Resource name, unique within the workspace. Cannot be changed later."
+          },
+          "imageName": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._/-]*(?::[0-9]+\\/[a-zA-Z0-9._/-]+)?$",
+            "description": "Public image name, for example `nginx` or `ghcr.io/owner/app`."
+          },
+          "imageTag": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$",
+            "description": "Image tag, for example `latest` or `1.27-alpine`."
+          },
+          "port": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Port the application listens on."
+          },
+          "serverId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Server ID from the options endpoint."
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan ID offered on the selected server."
+          }
+        },
+        "required": [
+          "name",
+          "imageName",
+          "imageTag",
+          "port",
+          "serverId",
+          "planId"
+        ]
+      },
+      "PrepareDatabaseProposalRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{4,28}[a-z0-9]$",
+            "description": "Resource name, unique within the workspace. Cannot be changed later."
+          },
+          "serverId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Server ID from the options endpoint."
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan ID offered on the selected server."
+          },
+          "versionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Engine version ID from the options endpoint."
+          }
+        },
+        "required": [
+          "name",
+          "serverId",
+          "planId",
+          "versionId"
+        ]
+      },
       "ProfileResponseDto": {
         "type": "object",
         "properties": {
@@ -1124,6 +2550,125 @@
           "expiresAt"
         ]
       },
+      "ProvisioningOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "servers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningServerDto"
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningPlanDto"
+            }
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProvisioningVersionDto"
+            }
+          }
+        },
+        "required": [
+          "servers",
+          "plans",
+          "versions"
+        ]
+      },
+      "ProvisioningPlanDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "cpuCores": {
+            "type": "number"
+          },
+          "memoryMb": {
+            "type": "number"
+          },
+          "diskGb": {
+            "type": "number",
+            "nullable": true
+          },
+          "hourlyPrice": {
+            "type": "string",
+            "description": "Hourly price as a decimal string."
+          },
+          "monthlyEstimate": {
+            "type": "string",
+            "description": "Estimated price for 730 hours."
+          },
+          "currency": {
+            "type": "string"
+          },
+          "serverIds": {
+            "description": "Servers that offer this plan.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cpuCores",
+          "memoryMb",
+          "diskGb",
+          "hourlyPrice",
+          "monthlyEstimate",
+          "currency",
+          "serverIds"
+        ]
+      },
+      "ProvisioningServerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ProvisioningVersionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "engine": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "isDefault": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "engine",
+          "version",
+          "isDefault"
+        ]
+      },
       "RedeployContainerResponseDto": {
         "type": "object",
         "properties": {
@@ -1145,6 +2690,102 @@
           "accepted",
           "operationId",
           "deploymentId"
+        ]
+      },
+      "RestoreEnvaultSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "restored": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "changeId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "restored",
+          "changeId"
+        ]
+      },
+      "RollbackEnvaultSecretChangeResponseDto": {
+        "type": "object",
+        "properties": {
+          "changeId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new change that reverted the given one."
+          }
+        },
+        "required": [
+          "changeId"
+        ]
+      },
+      "SetEnvaultSecretDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "pattern": "^[A-Z_][A-Z0-9_]*$"
+          },
+          "value": {
+            "type": "string",
+            "maxLength": 16384,
+            "writeOnly": true
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 50,
+            "description": "Omit to keep the current description."
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ]
+      },
+      "SetEnvaultSecretsRequestDto": {
+        "type": "object",
+        "properties": {
+          "secrets": {
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "Key names must be unique.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SetEnvaultSecretDto"
+            }
+          }
+        },
+        "required": [
+          "secrets"
+        ]
+      },
+      "SetEnvaultSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "description": "Keys that did not exist and were created.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updated": {
+            "description": "Existing keys whose values were replaced.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "created",
+          "updated"
         ]
       },
       "StatusApprovalRequestDto": {
