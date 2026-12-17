@@ -1,4 +1,8 @@
 const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{2,99}$/;
+// Server text reaches the terminal, so only catalog-shaped names are printed.
+const PERMISSION_PATTERN = /^[a-z_]{1,40}(?:\.[a-z_]{1,40}){1,4}$/;
+const ROLE_PATTERN = /^roles\/[a-z_]{1,40}(?:\.[A-Za-z_]{1,40})?$/;
+const MAX_SUGGESTED_ROLES = 3;
 
 export const writeDebug = ({ debug, message }: { debug: boolean; message: string }) => {
   if (debug) {
@@ -27,15 +31,20 @@ export const requestApi = async ({ url, init, debug }: { url: string; init: Requ
   }
 };
 
-export const readErrorCode = async (response: Response) => {
+export const readErrorDetail = async (response: Response) => {
   const body: unknown = await response.json().catch(() => null);
   const isObject = typeof body === 'object' && body !== null;
   const message: unknown = isObject ? Reflect.get(body, 'message') : null;
+  const permission: unknown = isObject ? Reflect.get(body, 'requiredPermission') : null;
+  const roles: unknown = isObject ? Reflect.get(body, 'suggestedRoles') : null;
   const isErrorCode = typeof message === 'string' && ERROR_CODE_PATTERN.test(message);
+  const isPermission = typeof permission === 'string' && PERMISSION_PATTERN.test(permission);
+  const roleList = Array.isArray(roles) ? roles.slice(0, MAX_SUGGESTED_ROLES) : [];
+  const suggestedRoles = roleList.filter((role): role is string => typeof role === 'string' && ROLE_PATTERN.test(role));
 
-  if (!isErrorCode) {
-    return null;
-  }
-
-  return message;
+  return {
+    code: isErrorCode ? message : null,
+    requiredPermission: isPermission ? permission : null,
+    suggestedRoles,
+  };
 };
