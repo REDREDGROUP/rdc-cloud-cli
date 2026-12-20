@@ -1,6 +1,5 @@
 import { writeDebug } from './api-request.js';
 import { confirmOrThrow } from './confirmation.js';
-import { waitForOperation } from './container-operation-wait.js';
 import {
   createDatabaseClient,
   createdSchema,
@@ -11,6 +10,7 @@ import {
   optionsSchema,
   proposalSchema,
 } from './database-api.js';
+import { waitForOperation } from './operation-wait.js';
 
 const RESOURCE_NAME_PATTERN = /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/;
 
