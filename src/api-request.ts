@@ -12,7 +12,7 @@ export const writeDebug = ({ debug, message }: { debug: boolean; message: string
   }
 };
 
-export const requestApi = async ({ url, init, debug }: { url: string; init: RequestInit; debug: boolean }) => {
+const requestApi = async ({ url, init, debug }: { url: string; init: RequestInit; debug: boolean }) => {
   const method = init.method ?? 'GET';
   const path = new URL(url).pathname;
   const startedAt = performance.now();
@@ -90,7 +90,7 @@ export const readErrorDetail = async (response: Response) => {
   };
 };
 
-export const getPermissionGuidance = ({
+const getPermissionGuidance = ({
   requiredPermission,
   suggestedRoles,
 }: {

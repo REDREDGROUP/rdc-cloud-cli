@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance, writeDebug } from './api-request.js';
 import { followDeploymentLogs } from './container-deployment-logs.js';
-import { waitForOperation } from './container-operation-wait.js';
+import { waitForOperation } from './operation-wait.js';
 import { assertProjectUuid } from './project-option.js';
 import { requestCredentials } from './request-credentials.js';
 
