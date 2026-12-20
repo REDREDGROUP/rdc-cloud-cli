@@ -115,6 +115,7 @@ const collectSecrets = async ({
 export const setSecrets = async ({
   key,
   apiUrl,
+  debug,
   workspace,
   scope,
   group,
@@ -126,6 +127,7 @@ export const setSecrets = async ({
 }: {
   key?: string;
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   scope?: string;
   group?: string;
@@ -135,7 +137,7 @@ export const setSecrets = async ({
   json: boolean;
   signal: AbortSignal;
 }) => {
-  const client = await secretClient({ apiUrl, signal });
+  const client = await secretClient({ apiUrl, debug: debug === true, signal });
   if (client.isServiceAccount) {
     throw new Error(SERVICE_ACCOUNT_TOKEN_UNSUPPORTED);
   }

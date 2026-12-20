@@ -129,6 +129,33 @@ test('secret list prints key names across pages without values', async () => {
   }
 });
 
+test('secret commands name the missing permission and report requests with --debug', async () => {
+  const fixture = await startFixture();
+  try {
+    fixture.responses.push({
+      status: 403,
+      body: {
+        message: 'IAM_PERMISSION_DENIED',
+        requiredPermission: 'envault.secrets.read',
+        suggestedRoles: ['roles/envault.viewer', 'roles/viewer'],
+      },
+    });
+
+    const result = await fixture.run(['--debug', 'secret', 'list', ...selection]);
+
+    assert.equal(result.code, 1);
+    assert.equal(result.stdout, '');
+    assert.match(
+      result.stderr,
+      /You do not have the Envault permission for this action\. Ask a workspace administrator\. Missing permission: envault\.secrets\.read\. Roles that include it, narrowest first: roles\/envault\.viewer, roles\/viewer\./,
+    );
+    assert.match(result.stderr, new RegExp(`rdc debug: GET /v1/workspaces/${workspace}/envault/secrets -> 403`));
+    assert.doesNotMatch(result.stderr, /rdc_a|group=backend/);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('secret set reads the value from standard input and prints only key names', async () => {
   const fixture = await startFixture();
   try {

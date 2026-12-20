@@ -30,6 +30,7 @@ const formatSecretLine = (secret: SecretMetadata) => {
 
 export const listSecrets = async ({
   apiUrl,
+  debug,
   workspace,
   scope,
   group,
@@ -38,6 +39,7 @@ export const listSecrets = async ({
   signal,
 }: {
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   scope?: string;
   group?: string;
@@ -45,7 +47,7 @@ export const listSecrets = async ({
   json: boolean;
   signal: AbortSignal;
 }) => {
-  const client = await secretClient({ apiUrl, signal });
+  const client = await secretClient({ apiUrl, debug: debug === true, signal });
   if (client.isServiceAccount) {
     throw new Error(SERVICE_ACCOUNT_TOKEN_UNSUPPORTED);
   }

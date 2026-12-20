@@ -191,7 +191,7 @@ test('ce --wait polls the accepted operation until it succeeds', () =>
     assert.deepEqual(JSON.parse(output()), { ...accepted, status: 'SUCCEEDED' });
     assert.equal(requests.length, 3);
     assert.ok(requests[1].url.endsWith(`/v1/projects/${project}/operations/${operationId}`));
-    assert.equal(requests[1].options.method, undefined);
+    assert.equal(requests[1].options.method, 'GET');
     assert.equal(requests.filter((request) => request.options.method === 'POST').length, 1);
     assert.ok(!output().includes(token));
   }));

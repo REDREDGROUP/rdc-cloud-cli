@@ -7,6 +7,7 @@ const SECRET_NAME_PATTERN = /^[A-Z_][A-Z0-9_]*$/;
 
 type TargetOptions = {
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   scope?: string;
   group?: string;
@@ -30,7 +31,7 @@ const restoredSchema = z.object({ restored: z.array(z.string()), changeId: z.uui
 const rollbackSchema = z.object({ changeId: z.uuid() });
 
 const openTarget = async ({ signal, ...options }: TargetOptions & { signal: AbortSignal }) => {
-  const client = await secretClient({ apiUrl: options.apiUrl, signal });
+  const client = await secretClient({ apiUrl: options.apiUrl, debug: options.debug === true, signal });
   if (client.isServiceAccount) {
     throw new Error(SERVICE_ACCOUNT_TOKEN_UNSUPPORTED);
   }
