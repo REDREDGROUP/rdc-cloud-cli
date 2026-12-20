@@ -2,8 +2,16 @@ import { DEFAULT_API_URL, normalizeApiUrl } from './api-endpoint.js';
 import { readCredentials } from './config.js';
 import { environmentTokenSchema } from './credential-record.js';
 
-export const SERVICE_ACCOUNT_TOKEN_UNSUPPORTED =
+const SERVICE_ACCOUNT_TOKEN_UNSUPPORTED =
   'Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc secret download and rdc secret run.';
+
+export const assertUserToken = ({ isServiceAccount, hint }: { isServiceAccount: boolean; hint: string | null }) => {
+  if (!isServiceAccount) {
+    return;
+  }
+
+  throw new Error(hint === null ? SERVICE_ACCOUNT_TOKEN_UNSUPPORTED : `${SERVICE_ACCOUNT_TOKEN_UNSUPPORTED} ${hint}`);
+};
 
 export const requestCredentials = async (apiUrl: string | undefined) => {
   const environmentToken = process.env.RDC_TOKEN;

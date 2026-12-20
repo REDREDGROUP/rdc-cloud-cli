@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
+import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
 import { saveSecretConfiguration } from './secret-configuration.js';
 
@@ -23,11 +23,12 @@ export const configureSecrets = async ({
   signal: AbortSignal;
 }) => {
   const client = await secretClient({ apiUrl, debug: debug === true, signal });
-  if (client.isServiceAccount) {
-    throw new Error(
-      `${SERVICE_ACCOUNT_TOKEN_UNSUPPORTED} Pass --workspace, --group and --environment to rdc secret download or runtime instead.`,
-    );
-  }
+
+  assertUserToken({
+    isServiceAccount: client.isServiceAccount,
+    hint: 'Pass --workspace, --group and --environment to rdc secret download or run instead.',
+  });
+
   const selectOption = async ({
     message,
     parameters,

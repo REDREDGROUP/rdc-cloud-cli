@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { sendAuthorizedRequest } from './api-request.js';
 import { clearCredentials } from './config.js';
-import { requestCredentials, SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
+import { assertUserToken, requestCredentials } from './request-credentials.js';
 
 const REQUEST_TIMEOUT_MS = 15000;
 
@@ -18,9 +18,11 @@ export const accountCommand = async ({
   signal: AbortSignal;
 }) => {
   const credentials = await requestCredentials(apiUrl);
-  if (credentials.isServiceAccount) {
-    throw new Error(`${SERVICE_ACCOUNT_TOKEN_UNSUPPORTED} Revoke service account tokens in Console.`);
-  }
+
+  assertUserToken({
+    isServiceAccount: credentials.isServiceAccount,
+    hint: 'Revoke service account tokens in Console.',
+  });
 
   const endpoint = credentials.endpoint;
 

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance, writeDebug } from './api-request.js';
 import { followDeploymentLogs } from './container-deployment-logs.js';
 import { waitForOperation } from './container-operation-wait.js';
+import { assertProjectUuid } from './project-option.js';
 import { requestCredentials } from './request-credentials.js';
 
 export type ContainerAction = 'redeploy' | 'start' | 'stop' | 'restart';
@@ -47,9 +48,7 @@ const validateTarget = ({
     );
   }
 
-  if (!z.uuid().safeParse(project).success) {
-    throw new Error('Specify --project <project-uuid>, not a project slug.');
-  }
+  assertProjectUuid({ project });
 
   if (imageTag !== null && !IMAGE_TAG_PATTERN.test(imageTag)) {
     throw new Error('Specify --image-tag as a registry tag: letters, digits, _, . or -, up to 128 characters.');

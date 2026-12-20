@@ -1,4 +1,5 @@
 import { writeDebug } from './api-request.js';
+import { confirmOrThrow } from './confirmation.js';
 import { waitForOperation } from './container-operation-wait.js';
 import {
   createDatabaseClient,
@@ -112,23 +113,13 @@ const printProposal = ({ kind, proposal }: { kind: DatabaseKind; proposal: Datab
   process.stderr.write(`${lines.join('\n')}\n`);
 };
 
-const confirmProposal = async ({ kind, signal }: { kind: DatabaseKind; signal: AbortSignal }) => {
-  const isInteractive = process.stdin.isTTY === true && process.stderr.isTTY === true;
-
-  if (!isInteractive) {
-    throw new Error('Confirmation required. Review the proposal and pass --yes to create without a prompt.');
-  }
-
-  const { confirm } = await import('@inquirer/prompts');
-  const isConfirmed = await confirm(
-    { message: `Create this ${databaseLabels[kind].title}? It is billed while it exists.`, default: false },
-    { signal, output: process.stderr },
-  );
-
-  if (!isConfirmed) {
-    throw new Error('Cancelled. Nothing was created.');
-  }
-};
+const confirmProposal = ({ kind, signal }: { kind: DatabaseKind; signal: AbortSignal }) =>
+  confirmOrThrow({
+    message: `Create this ${databaseLabels[kind].title}? It is billed while it exists.`,
+    nonInteractiveError: 'Confirmation required. Review the proposal and pass --yes to create without a prompt.',
+    cancelledError: 'Cancelled. Nothing was created.',
+    signal,
+  });
 
 export const listDatabaseOptions = async ({
   kind,
