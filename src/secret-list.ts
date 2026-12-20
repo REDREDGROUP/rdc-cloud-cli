@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
+import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
 import { resolveSecretTarget } from './secret-target.js';
 
@@ -48,9 +48,8 @@ export const listSecrets = async ({
   signal: AbortSignal;
 }) => {
   const client = await secretClient({ apiUrl, debug: debug === true, signal });
-  if (client.isServiceAccount) {
-    throw new Error(SERVICE_ACCOUNT_TOKEN_UNSUPPORTED);
-  }
+
+  assertUserToken({ isServiceAccount: client.isServiceAccount, hint: null });
 
   const target = await resolveSecretTarget({ endpoint: client.endpoint, workspace, scope, group, environment });
   const secrets: SecretMetadata[] = [];

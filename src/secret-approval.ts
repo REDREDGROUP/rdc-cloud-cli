@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import open from 'open';
 import { z } from 'zod';
+import { confirmOrThrow } from './confirmation.js';
 import type { secretClient } from './secret-client.js';
 
 const approvalSchema = z.object({
@@ -42,23 +43,12 @@ export const requestApproval = async ({
   environment: string;
   signal: AbortSignal;
 }) => {
-  if (!process.stdin.isTTY || !process.stderr.isTTY) {
-    throw new Error(
-      `${group}/${environment} has protection rules and requires your approval. Run the command in an interactive terminal.`,
-    );
-  }
-
-  const { confirm } = await import('@inquirer/prompts');
-  const isConfirmed = await confirm(
-    {
-      message: `${group}/${environment} has protection rules. Confirm your identity in the browser to continue?`,
-      default: false,
-    },
-    { signal, output: process.stderr },
-  );
-  if (!isConfirmed) {
-    throw new Error('Cancelled. Nothing was run.');
-  }
+  await confirmOrThrow({
+    message: `${group}/${environment} has protection rules. Confirm your identity in the browser to continue?`,
+    nonInteractiveError: `${group}/${environment} has protection rules and requires your approval. Run the command in an interactive terminal.`,
+    cancelledError: 'Cancelled. Nothing was run.',
+    signal,
+  });
 
   const approval = await client.request({
     path: `/v1/workspaces/${workspaceId}/envault/approvals`,

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
+import { confirmOrThrow } from './confirmation.js';
+import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
 import { resolveSecretTarget } from './secret-target.js';
 
@@ -32,9 +33,8 @@ const rollbackSchema = z.object({ changeId: z.uuid() });
 
 const openTarget = async ({ signal, ...options }: TargetOptions & { signal: AbortSignal }) => {
   const client = await secretClient({ apiUrl: options.apiUrl, debug: options.debug === true, signal });
-  if (client.isServiceAccount) {
-    throw new Error(SERVICE_ACCOUNT_TOKEN_UNSUPPORTED);
-  }
+
+  assertUserToken({ isServiceAccount: client.isServiceAccount, hint: null });
 
   const target = await resolveSecretTarget({ endpoint: client.endpoint, ...options });
 
@@ -68,15 +68,12 @@ const confirmAction = async ({ message, yes, signal }: { message: string; yes: b
     return;
   }
 
-  if (!process.stdin.isTTY || !process.stderr.isTTY) {
-    throw new Error('Confirmation required. Pass --yes to run without a prompt.');
-  }
-
-  const { confirm } = await import('@inquirer/prompts');
-  const isConfirmed = await confirm({ message, default: false }, { signal, output: process.stderr });
-  if (!isConfirmed) {
-    throw new Error('Cancelled. Nothing was changed.');
-  }
+  await confirmOrThrow({
+    message,
+    nonInteractiveError: 'Confirmation required. Pass --yes to run without a prompt.',
+    cancelledError: 'Cancelled. Nothing was changed.',
+    signal,
+  });
 };
 
 const formatActor = (actor: z.infer<typeof changeSchema>['actor']) => {

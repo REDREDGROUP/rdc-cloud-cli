@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance } from './api-request.js';
-import { requestCredentials, SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
+import { assertProjectUuid } from './project-option.js';
+import { assertUserToken, requestCredentials } from './request-credentials.js';
 
 export type DatabaseKind = 'rdb' | 'mdb';
 
@@ -75,15 +76,14 @@ export const createDatabaseClient = async ({
   debug: boolean;
   signal: AbortSignal;
 }) => {
-  if (!z.uuid().safeParse(project).success) {
-    throw new Error('Specify --project <project-uuid>, not a project slug.');
-  }
+  assertProjectUuid({ project });
 
   const credentials = await requestCredentials(apiUrl);
 
-  if (credentials.isServiceAccount) {
-    throw new Error(`${SERVICE_ACCOUNT_TOKEN_UNSUPPORTED} Sign in with rdc login to create resources.`);
-  }
+  assertUserToken({
+    isServiceAccount: credentials.isServiceAccount,
+    hint: 'Sign in with rdc login to create resources.',
+  });
 
   const basePath = `/v1/projects/${project}/provisioning/${databaseLabels[kind].path}`;
 
