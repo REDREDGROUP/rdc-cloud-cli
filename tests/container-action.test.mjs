@@ -231,6 +231,51 @@ test('ce shows the error code of a failed request with any known explanation', (
     await assert.rejects(runContainerAction(args), /request failed \(HTTP 500\)\./);
   }));
 
+test('ce names the missing permission and the narrowest roles that include it', () =>
+  fixture(async ({ state, requests }) => {
+    state.status = 403;
+    state.body = {
+      message: 'IAM_PERMISSION_DENIED',
+      requiredPermission: 'container_engine.instances.deploy',
+      suggestedRoles: ['roles/container_engine.editor', 'roles/container_engine.admin', 'roles/editor', 'roles/owner'],
+    };
+    await assert.rejects(
+      runContainerAction(args),
+      /request failed \(HTTP 403, IAM_PERMISSION_DENIED\)\. Missing permission: container_engine\.instances\.deploy\. Roles that include it, narrowest first: roles\/container_engine\.editor, roles\/container_engine\.admin, roles\/editor\. Ask a workspace or project admin to grant one\.$/,
+    );
+    state.body = { message: 'IAM_PERMISSION_DENIED', requiredPermission: 'container_engine.instances.deploy' };
+    await assert.rejects(
+      runContainerAction(args),
+      /Missing permission: container_engine\.instances\.deploy\. Ask a workspace or project admin to grant a role that includes it\.$/,
+    );
+    assert.equal(requests.length, 2);
+  }));
+
+test('ce prints only catalog-shaped permission and role names from an error body', () =>
+  fixture(async ({ state }) => {
+    state.status = 403;
+    state.body = {
+      message: 'IAM_PERMISSION_DENIED',
+      requiredPermission: `deploy ${token}`,
+      suggestedRoles: [token, 'roles/editor'],
+    };
+    await assert.rejects(runContainerAction(args), (error) => {
+      assert.match(error.message, /Check login, project, permissions and active operations/);
+      assert.doesNotMatch(error.message, new RegExp(token));
+      return true;
+    });
+    state.body = {
+      message: 'IAM_PERMISSION_DENIED',
+      requiredPermission: 'container_engine.instances.deploy',
+      suggestedRoles: [token, 'roles/editor', 42],
+    };
+    await assert.rejects(runContainerAction(args), (error) => {
+      assert.match(error.message, /narrowest first: roles\/editor\. Ask/);
+      assert.doesNotMatch(error.message, new RegExp(token));
+      return true;
+    });
+  }));
+
 test('ce --logs requires --wait and plain output before any request', () =>
   fixture(async ({ requests }) => {
     await assert.rejects(runContainerAction({ ...args, json: false, logs: true }), /--logs requires --wait/);

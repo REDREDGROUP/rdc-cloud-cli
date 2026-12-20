@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readErrorCode, requestApi, writeDebug } from './api-request.js';
+import { readErrorDetail, requestApi, writeDebug } from './api-request.js';
 import { followDeploymentLogs } from './container-deployment-logs.js';
 import { waitForOperation } from './container-operation-wait.js';
 import { requestCredentials } from './request-credentials.js';
@@ -57,14 +57,34 @@ const validateTarget = ({
   }
 };
 
+const getPermissionGuidance = ({
+  requiredPermission,
+  suggestedRoles,
+}: {
+  requiredPermission: string;
+  suggestedRoles: string[];
+}) => {
+  const missing = `Missing permission: ${requiredPermission}.`;
+
+  if (suggestedRoles.length === 0) {
+    return `${missing} Ask a workspace or project admin to grant a role that includes it.`;
+  }
+
+  return `${missing} Roles that include it, narrowest first: ${suggestedRoles.join(', ')}. Ask a workspace or project admin to grant one.`;
+};
+
 const getFailureMessage = ({
   label,
   status,
   errorCode,
+  requiredPermission,
+  suggestedRoles,
 }: {
   label: string;
   status: number;
   errorCode: string | null;
+  requiredPermission: string | null;
+  suggestedRoles: string[];
 }) => {
   const knownError = errorCode === null ? undefined : knownErrors[errorCode];
 
@@ -73,6 +93,10 @@ const getFailureMessage = ({
   }
 
   const detail = errorCode === null ? `HTTP ${status}` : `HTTP ${status}, ${errorCode}`;
+
+  if (requiredPermission !== null) {
+    return `${label} request failed (${detail}). ${getPermissionGuidance({ requiredPermission, suggestedRoles })}`;
+  }
 
   return `${label} request failed (${detail}). Check login, project, permissions and active operations. For provider errors, check Console before retrying.`;
 };
@@ -164,9 +188,17 @@ export const runContainerAction = async ({
   });
 
   if (response.status !== 202) {
-    const errorCode = await readErrorCode(response);
+    const failure = await readErrorDetail(response);
 
-    throw new Error(getFailureMessage({ label, status: response.status, errorCode }));
+    throw new Error(
+      getFailureMessage({
+        label,
+        status: response.status,
+        errorCode: failure.code,
+        requiredPermission: failure.requiredPermission,
+        suggestedRoles: failure.suggestedRoles,
+      }),
+    );
   }
 
   const parsed = acceptedSchema.safeParse(await response.json().catch(() => null));
