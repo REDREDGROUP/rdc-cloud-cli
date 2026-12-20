@@ -1,10 +1,12 @@
-complete -c rdc -f -a 'login whoami logout ce redeploy start stop restart secret secrets envault configure list set download runtime update version completion'
+complete -c rdc -f -a 'login whoami logout ce redeploy start stop restart secret secrets envault configure list set delete restore history rollback download runtime update version completion'
 complete -c rdc -l workspace -r
 complete -c rdc -l group -r
 complete -c rdc -l environment -r
 complete -c rdc -l scope -r -a 'application shared workspace-defaults'
 complete -c rdc -l from-file -r
 complete -c rdc -l description -r
+complete -c rdc -l yes
+complete -c rdc -l limit -r
 complete -c rdc -l format -r -a 'dotenv json'
 complete -c rdc -l output -r
 complete -c rdc -l stdout
