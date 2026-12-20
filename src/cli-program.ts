@@ -13,6 +13,9 @@ type SelectionOptions = {
   output?: string;
   stdout?: boolean;
   force?: boolean;
+  json?: boolean;
+  fromFile?: string;
+  description?: string;
 };
 
 type ContainerCommandOptions = {
@@ -80,6 +83,13 @@ const selectionCommand = (command: Command) =>
     .option('--group <name>', 'Envault group')
     .option('--environment <name>', 'Envault environment');
 
+const scopeOption = () =>
+  new Option('--scope <scope>', 'Secret scope (default: application)').choices([
+    'application',
+    'shared',
+    'workspace-defaults',
+  ]);
+
 export const createProgram = (signal: AbortSignal, runtimeCommand: string[], hasSeparator: boolean) => {
   const program = new Command()
     .name('rdc')
@@ -92,7 +102,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
     .showHelpAfterError()
     .addHelpText(
       'after',
-      '\nExamples:\n  rdc login\n  rdc ce redeploy <resource> --project <project-uuid> --image-tag v1.2.0 --wait --logs\n  rdc ce restart <resource> --project <project-uuid>\n  rdc secret configure\n  rdc secret runtime -- npm run dev\n\nEnvironment:\n  RDC_TOKEN  Use an access token instead of the saved login (default RDC API only).\n             Not saved or passed to runtime children. Unset it before rdc login.\n  RDC_NO_UPDATE_CHECK  Set to 1 to stop the daily update check in interactive terminals.\n\nDocumentation: https://docs.redredgroup.com',
+      '\nExamples:\n  rdc login\n  rdc ce redeploy <resource> --project <project-uuid> --image-tag v1.2.0 --wait --logs\n  rdc ce restart <resource> --project <project-uuid>\n  rdc secret configure\n  rdc secret list\n  printf %s "$VALUE" | rdc secret set API_URL\n  rdc secret runtime -- npm run dev\n\nEnvironment:\n  RDC_TOKEN  Use an access token instead of the saved login (default RDC API only).\n             Not saved or passed to runtime children. Unset it before rdc login.\n  RDC_NO_UPDATE_CHECK  Set to 1 to stop the daily update check in interactive terminals.\n\nDocumentation: https://docs.redredgroup.com',
     );
 
   program.hook('preAction', (_root, command) => {
@@ -166,7 +176,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
   const secret = program
     .command('secret')
     .aliases(['secrets', 'envault'])
-    .description('Configure, download and inject Envault secrets')
+    .description('Configure, list, set, download and inject Envault secrets')
     .addHelpText(
       'after',
       '\nSelections are saved under ~/.rdc for the current directory. Subfolders inherit the nearest selection.',
@@ -180,6 +190,33 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
     },
   );
+  selectionCommand(secret.command('list').description('List secret key names without values'))
+    .addOption(scopeOption())
+    .option('--json', 'Print key metadata as JSON')
+    .action(async (_options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { listSecrets } = await import('./secret-list.js');
+      await listSecrets({ ...options, json: options.json === true, signal });
+    });
+  selectionCommand(
+    secret
+      .command('set')
+      .description('Create or replace secret values; read the value from standard input or a prompt')
+      .argument('[key]', 'Key name; the value is read from standard input, or prompted in a terminal'),
+  )
+    .addOption(scopeOption())
+    .option('--from-file <path>', 'Set every key in a dotenv file instead of a single key')
+    .option('--description <text>', 'Purpose of the key (single key only)')
+    .option('--json', 'Print created and updated key names as JSON')
+    .addHelpText(
+      'after',
+      '\nValues are never accepted as arguments, so they stay out of shell history.\n\nExamples:\n  printf %s "$API_URL" | rdc secret set API_URL\n  rdc secret set API_URL\n  rdc secret set --from-file .env.production --group backend --environment production',
+    )
+    .action(async (key: string | undefined, _options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { setSecrets } = await import('./secret-set.js');
+      await setSecrets({ ...options, key, json: options.json === true, signal });
+    });
   selectionCommand(secret.command('download').description('Download secrets to a file or standard output'))
     .option('--scope <scope>', 'Secret scope')
     .addOption(new Option('--format <format>', 'Output format').choices(['dotenv', 'json']))
