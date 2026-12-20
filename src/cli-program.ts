@@ -96,6 +96,8 @@ const parseHistoryLimit = (value: string) => {
   return limit;
 };
 
+const runCommandNames = ['run', 'runtime'];
+
 const scopeOption = () =>
   new Option('--scope <scope>', 'Secret scope (default: application)').choices([
     'application',
@@ -106,8 +108,10 @@ const scopeOption = () =>
 export const createProgram = (signal: AbortSignal, runtimeCommand: string[], hasSeparator: boolean) => {
   const program = new Command()
     .name('rdc')
-    .description('RDC Cloud CLI — manage Envault secrets and Container Engine deployments.')
-    .version(cliVersion)
+    .description('RDC Cloud CLI')
+    .usage('<group> <command> [options]')
+    .version(cliVersion, '-V, --version', 'Show the installed version')
+    .helpOption('-h, --help', 'Show help')
     .configureHelp({ showGlobalOptions: true })
     .option('--api-url <url>', 'Developer API endpoint')
     .option('--debug', 'Print request diagnostics to standard error')
@@ -115,19 +119,21 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
     .showHelpAfterError()
     .addHelpText(
       'after',
-      '\nExamples:\n  rdc login\n  rdc ce redeploy <resource> --project <project-uuid> --image-tag v1.2.0 --wait --logs\n  rdc ce restart <resource> --project <project-uuid>\n  rdc secret configure\n  rdc secret list\n  printf %s "$VALUE" | rdc secret set API_URL\n  rdc secret runtime -- npm run dev\n\nEnvironment:\n  RDC_TOKEN  Use an access token instead of the saved login (default RDC API only).\n             Not saved or passed to runtime children. Unset it before rdc login.\n  RDC_NO_UPDATE_CHECK  Set to 1 to stop the daily update check in interactive terminals.\n\nDocumentation: https://docs.redredgroup.com',
+      '\nExamples:\n  rdc login\n  rdc ce redeploy <resource> --project <project-uuid> --image-tag v1.2.0 --wait --logs\n  rdc ce restart <resource> --project <project-uuid>\n  rdc secret configure\n  rdc secret list\n  printf %s "$VALUE" | rdc secret set API_URL\n  rdc secret run -- npm run dev\n\nRun "rdc <group> --help" for the commands and options of a group.\n\nEnvironment:\n  RDC_TOKEN  Use an access token instead of the saved login (default RDC API only).\n             Not saved or passed to runtime children. Unset it before rdc login.\n  RDC_NO_UPDATE_CHECK  Set to 1 to stop the daily update check in interactive terminals.\n\nDocumentation: https://docs.redredgroup.com',
     );
 
   program.hook('preAction', (_root, command) => {
-    if (hasSeparator && command.name() !== 'runtime') {
-      throw new Error('-- is supported only for rdc secret runtime.');
+    if (hasSeparator && !runCommandNames.includes(command.name())) {
+      throw new Error('-- is supported only for rdc secret run.');
     }
   });
   program.action(() => {
     program.outputHelp();
   });
+  program.commandsGroup('Account:');
   program
     .command('login')
+    .summary('Sign in with browser approval')
     .description('Sign in using browser approval; save your token in the OS vault')
     .option('--no-browser', 'Display the approval URL without opening a browser')
     .option('--device-name <name>', 'Label this CLI session')
@@ -144,6 +150,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
   for (const name of ['whoami', 'logout'] as const) {
     program
       .command(name)
+      .summary(name === 'whoami' ? 'Show the authenticated account' : 'Sign out and revoke the active token')
       .description(
         name === 'whoami' ? 'Show the authenticated account' : 'Revoke the active token; clear its saved login if used',
       )
@@ -153,11 +160,13 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
         await accountCommand({ command: name, apiUrl, signal });
       });
   }
-  const ce = program.command('ce').description('Deploy, start, stop and restart Container Engine resources');
+  program.commandsGroup('Compute:');
+  const ce = program.command('ce').description('Container Engine: redeploy, start, stop, restart');
   ce.action(() => {
     ce.outputHelp();
   });
   ce.command('redeploy')
+    .summary('Redeploy with the saved configuration or a new image tag')
     .description('Redeploy one application with its saved configuration or a new image tag')
     .argument('<resource>', 'Container Engine resource UUID or exact name')
     .requiredOption('--project <uuid>', 'Owning project UUID (not slug)')
@@ -172,6 +181,7 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
   for (const action of ['start', 'stop', 'restart'] as const) {
     const lifecycle = ce
       .command(action)
+      .summary(lifecycleDescriptions[action])
       .description(`${lifecycleDescriptions[action]}; returns acceptance, not completion`)
       .argument('<resource>', 'Container Engine resource UUID or exact name')
       .requiredOption('--project <uuid>', 'Owning project UUID (not slug)')
@@ -186,10 +196,11 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       await runContainerCommand({ action, resourceId, command, signal });
     });
   }
+  program.commandsGroup('Secrets:');
   const secret = program
     .command('secret')
     .aliases(['secrets', 'envault'])
-    .description('Configure, list, set, delete, restore, download and inject Envault secrets')
+    .description('Envault: read, change and inject secrets')
     .addHelpText(
       'after',
       '\nSelections are saved under ~/.rdc for the current directory. Subfolders inherit the nearest selection.',
@@ -197,13 +208,17 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
     .action(() => {
       secret.outputHelp();
     });
-  selectionCommand(secret.command('configure').description('Select the Envault environment for this directory')).action(
-    async (_options, command: Command) => {
-      const { configureSecrets } = await import('./secret-configure.js');
-      await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
-    },
-  );
-  selectionCommand(secret.command('list').description('List secret key names without values'))
+  selectionCommand(
+    secret
+      .command('configure')
+      .helpGroup('Setup:')
+      .summary('Select the environment for this directory')
+      .description('Select the Envault environment for this directory'),
+  ).action(async (_options, command: Command) => {
+    const { configureSecrets } = await import('./secret-configure.js');
+    await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
+  });
+  selectionCommand(secret.command('list').helpGroup('Read:').description('List secret key names without values'))
     .addOption(scopeOption())
     .option('--json', 'Print key metadata as JSON')
     .action(async (_options, command: Command) => {
@@ -214,6 +229,8 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
   selectionCommand(
     secret
       .command('set')
+      .helpGroup('Change:')
+      .summary('Create or replace secret values')
       .description('Create or replace secret values; read the value from standard input or a prompt')
       .argument('[key]', 'Key name; the value is read from standard input, or prompted in a terminal'),
   )
@@ -230,7 +247,9 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const { setSecrets } = await import('./secret-set.js');
       await setSecrets({ ...options, key, json: options.json === true, signal });
     });
-  selectionCommand(secret.command('delete').description('Delete keys by name; restorable for 90 days'))
+  selectionCommand(
+    secret.command('delete').helpGroup('Change:').description('Delete keys by name; restorable for 90 days'),
+  )
     .argument('<keys...>', 'Key names to delete together')
     .addOption(scopeOption())
     .option('--yes', 'Delete without a confirmation prompt')
@@ -240,7 +259,9 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const { deleteSecrets } = await import('./secret-history.js');
       await deleteSecrets({ ...options, names: keys, yes: options.yes === true, json: options.json === true, signal });
     });
-  selectionCommand(secret.command('restore').description('Restore deleted keys by name with their last value'))
+  selectionCommand(
+    secret.command('restore').helpGroup('Change:').description('Restore deleted keys with their last value'),
+  )
     .argument('<keys...>', 'Key names to restore')
     .addOption(scopeOption())
     .option('--json', 'Print the restored key names as JSON')
@@ -249,7 +270,9 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const { restoreSecrets } = await import('./secret-history.js');
       await restoreSecrets({ ...options, names: keys, json: options.json === true, signal });
     });
-  selectionCommand(secret.command('history').description('List who changed secrets, when and from where'))
+  selectionCommand(
+    secret.command('history').helpGroup('Read:').description('List who changed secrets, when and from where'),
+  )
     .addOption(scopeOption())
     .addOption(new Option('--limit <count>', 'Number of changes to show').default(20).argParser(parseHistoryLimit))
     .option('--json', 'Print changes as JSON')
@@ -258,7 +281,13 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const { listSecretHistory } = await import('./secret-history.js');
       await listSecretHistory({ ...options, limit: options.limit ?? 20, json: options.json === true, signal });
     });
-  selectionCommand(secret.command('rollback').description('Revert a change from rdc secret history as a new change'))
+  selectionCommand(
+    secret
+      .command('rollback')
+      .helpGroup('Change:')
+      .summary('Revert a change as a new change')
+      .description('Revert a change from rdc secret history as a new change'),
+  )
     .argument('<change-id>', 'Change ID from rdc secret history')
     .addOption(scopeOption())
     .option('--yes', 'Revert without a confirmation prompt')
@@ -268,8 +297,10 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const { rollbackChange } = await import('./secret-history.js');
       await rollbackChange({ ...options, changeId, yes: options.yes === true, json: options.json === true, signal });
     });
-  selectionCommand(secret.command('download').description('Download secrets to a file or standard output'))
-    .option('--scope <scope>', 'Secret scope')
+  selectionCommand(
+    secret.command('download').helpGroup('Use:').description('Download secrets to a file or standard output'),
+  )
+    .addOption(scopeOption())
     .addOption(new Option('--format <format>', 'Output format').choices(['dotenv', 'json']))
     .option('--output <path>', 'Destination file')
     .option('--stdout', 'Write secrets to standard output')
@@ -278,25 +309,31 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       const { downloadSecrets } = await import('./secret-download.js');
       await downloadSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
     });
-  selectionCommand(secret.command('runtime').description('Run a command with secrets injected into its environment'))
-    .usage('[options] -- <command> [args...]')
-    .option('--scope <scope>', 'Secret scope')
-    .action(async (_options, command: Command) => {
-      const { runtimeSecrets } = await import('./secret-runtime.js');
-      process.exitCode = await runtimeSecrets({
-        ...command.optsWithGlobals<SelectionOptions>(),
-        command: runtimeCommand,
-        signal,
+  for (const name of runCommandNames) {
+    // "runtime" is the earlier name; scripts still call it, so it stays without a help entry.
+    selectionCommand(
+      secret
+        .command(name, { hidden: name === 'runtime' })
+        .helpGroup('Use:')
+        .summary('Run a command with secrets in its environment')
+        .description('Run a command with secrets injected into its environment'),
+    )
+      .usage('[options] -- <command> [args...]')
+      .addOption(scopeOption())
+      .action(async (_options, command: Command) => {
+        const { runtimeSecrets } = await import('./secret-runtime.js');
+        process.exitCode = await runtimeSecrets({
+          ...command.optsWithGlobals<SelectionOptions>(),
+          command: runtimeCommand,
+          signal,
+        });
       });
-    });
-  program
-    .command('version')
-    .description('Show the installed version')
-    .action(() => {
-      console.log(cliVersion);
-    });
+  }
+  program.commandsGroup('CLI:');
+  program.helpCommand('help [command]', 'Show help for a command');
   program
     .command('update')
+    .summary('Install the newest rdc release')
     .description('Install the newest rdc release with the package manager that installed it')
     .action(async () => {
       const { updateCommand } = await import('./update.js');
@@ -312,6 +349,12 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
       }
       const script = await readFile(new URL(`../completions/rdc.${shell}`, import.meta.url), 'utf8');
       process.stdout.write(script);
+    });
+  program
+    .command('version')
+    .description('Show the installed version')
+    .action(() => {
+      console.log(cliVersion);
     });
   return program;
 };

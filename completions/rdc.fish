@@ -1,4 +1,4 @@
-complete -c rdc -f -a 'login whoami logout ce redeploy start stop restart secret secrets envault configure list set delete restore history rollback download runtime update version completion'
+complete -c rdc -f -a 'login whoami logout ce redeploy start stop restart secret secrets envault configure list set delete restore history rollback download run update completion version help'
 complete -c rdc -l workspace -r
 complete -c rdc -l group -r
 complete -c rdc -l environment -r
