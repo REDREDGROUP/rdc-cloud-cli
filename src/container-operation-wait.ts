@@ -1,7 +1,6 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { z } from 'zod';
-import { requestApi, writeDebug } from './api-request.js';
-import { userAgent } from './user-agent.js';
+import { sendAuthorizedRequest, writeDebug } from './api-request.js';
 
 const POLL_INTERVAL_MS = 3000;
 const REQUEST_TIMEOUT_MS = 30000;
@@ -27,15 +26,16 @@ const readOperation = async ({
   signal: AbortSignal;
   debug: boolean;
 }): Promise<OperationReadResult> => {
-  const response = await requestApi({
-    url: `${endpoint}/v1/projects/${project}/operations/${operationId}`,
-    init: {
-      headers: { Authorization: `Bearer ${token}`, 'User-Agent': userAgent },
-      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
-      redirect: 'error',
-      cache: 'no-store',
-    },
+  const response = await sendAuthorizedRequest({
+    endpoint,
+    token,
+    path: `/v1/projects/${project}/operations/${operationId}`,
+    method: 'GET',
+    body: undefined,
+    headers: {},
+    timeoutMs: REQUEST_TIMEOUT_MS,
     debug,
+    signal,
   }).catch(() => {
     signal.throwIfAborted();
 

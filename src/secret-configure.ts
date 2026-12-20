@@ -9,18 +9,20 @@ const pageSchema = z.object({
 });
 export const configureSecrets = async ({
   apiUrl,
+  debug,
   workspace,
   group,
   environment,
   signal,
 }: {
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   group?: string;
   environment?: string;
   signal: AbortSignal;
 }) => {
-  const client = await secretClient({ apiUrl, signal });
+  const client = await secretClient({ apiUrl, debug: debug === true, signal });
   if (client.isServiceAccount) {
     throw new Error(
       `${SERVICE_ACCOUNT_TOKEN_UNSUPPORTED} Pass --workspace, --group and --environment to rdc secret download or runtime instead.`,

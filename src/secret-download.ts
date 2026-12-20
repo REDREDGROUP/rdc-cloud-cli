@@ -31,6 +31,7 @@ export const formatSecrets = ({ secrets, format }: { secrets: Record<string, str
 };
 export const downloadSecrets = async ({
   apiUrl,
+  debug,
   workspace,
   scope,
   group,
@@ -42,6 +43,7 @@ export const downloadSecrets = async ({
   signal,
 }: {
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   scope?: string;
   group?: string;
@@ -60,7 +62,7 @@ export const downloadSecrets = async ({
     throw new Error('--stdout cannot be combined with --output or --force.');
   }
 
-  const secrets = await fetchSecrets({ apiUrl, workspace, scope, group, environment, signal });
+  const secrets = await fetchSecrets({ apiUrl, debug, workspace, scope, group, environment, signal });
   const data = formatSecrets({ secrets, format });
   if (stdout) {
     process.stdout.write(data);
@@ -74,6 +76,7 @@ export const downloadSecrets = async ({
 
 export const fetchSecrets = async ({
   apiUrl,
+  debug,
   workspace,
   scope,
   group,
@@ -81,6 +84,7 @@ export const fetchSecrets = async ({
   signal,
 }: {
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   scope?: string;
   group?: string;
@@ -88,7 +92,7 @@ export const fetchSecrets = async ({
   signal: AbortSignal;
 }) => {
   const configuration = await readSecretConfiguration();
-  const client = await secretClient({ apiUrl, signal });
+  const client = await secretClient({ apiUrl, debug: debug === true, signal });
   if (configuration && configuration.apiUrl !== client.endpoint) {
     throw new Error('Envault configuration belongs to another API. Run rdc secret configure.');
   }

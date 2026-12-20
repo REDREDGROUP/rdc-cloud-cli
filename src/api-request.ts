@@ -1,3 +1,5 @@
+import { userAgent } from './user-agent.js';
+
 const ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{2,99}$/;
 // Server text reaches the terminal, so only catalog-shaped names are printed.
 const PERMISSION_PATTERN = /^[a-z_]{1,40}(?:\.[a-z_]{1,40}){1,4}$/;
@@ -29,6 +31,45 @@ export const requestApi = async ({ url, init, debug }: { url: string; init: Requ
 
     throw error;
   }
+};
+
+/** Sends one authenticated JSON request. Redirects are refused so the token never follows one. */
+export const sendAuthorizedRequest = ({
+  endpoint,
+  token,
+  path,
+  method,
+  body,
+  headers,
+  timeoutMs,
+  debug,
+  signal,
+}: {
+  endpoint: string;
+  token: string;
+  path: string;
+  method: 'GET' | 'POST' | 'PUT';
+  body: unknown;
+  headers: Record<string, string>;
+  timeoutMs: number;
+  debug: boolean;
+  signal: AbortSignal;
+}) => {
+  const hasBody = body !== undefined;
+  const contentType: Record<string, string> = hasBody ? { 'Content-Type': 'application/json' } : {};
+
+  return requestApi({
+    url: `${endpoint}${path}`,
+    init: {
+      method,
+      headers: { ...headers, ...contentType, Authorization: `Bearer ${token}`, 'User-Agent': userAgent },
+      body: hasBody ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+      redirect: 'error',
+      cache: 'no-store',
+    },
+    debug,
+  });
 };
 
 export const readErrorDetail = async (response: Response) => {
@@ -63,4 +104,20 @@ export const getPermissionGuidance = ({
   }
 
   return `${missing} Roles that include it, narrowest first: ${suggestedRoles.join(', ')}. Ask a workspace or project admin to grant one.`;
+};
+
+export const withPermissionGuidance = ({
+  message,
+  requiredPermission,
+  suggestedRoles,
+}: {
+  message: string;
+  requiredPermission: string | null;
+  suggestedRoles: string[];
+}) => {
+  if (requiredPermission === null) {
+    return message;
+  }
+
+  return `${message} ${getPermissionGuidance({ requiredPermission, suggestedRoles })}`;
 };

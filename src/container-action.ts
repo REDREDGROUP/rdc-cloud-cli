@@ -1,9 +1,8 @@
 import { z } from 'zod';
-import { getPermissionGuidance, readErrorDetail, requestApi, writeDebug } from './api-request.js';
+import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance, writeDebug } from './api-request.js';
 import { followDeploymentLogs } from './container-deployment-logs.js';
 import { waitForOperation } from './container-operation-wait.js';
 import { requestCredentials } from './request-credentials.js';
-import { userAgent } from './user-agent.js';
 
 export type ContainerAction = 'redeploy' | 'start' | 'stop' | 'restart';
 
@@ -78,11 +77,13 @@ const getFailureMessage = ({
 
   const detail = errorCode === null ? `HTTP ${status}` : `HTTP ${status}, ${errorCode}`;
 
+  const failure = `${label} request failed (${detail}).`;
+
   if (requiredPermission !== null) {
-    return `${label} request failed (${detail}). ${getPermissionGuidance({ requiredPermission, suggestedRoles })}`;
+    return withPermissionGuidance({ message: failure, requiredPermission, suggestedRoles });
   }
 
-  return `${label} request failed (${detail}). Check login, project, permissions and active operations. For provider errors, check Console before retrying.`;
+  return `${failure} Check login, project, permissions and active operations. For provider errors, check Console before retrying.`;
 };
 
 const validateOutputOptions = ({
@@ -108,7 +109,7 @@ const getRequest = ({ action, imageTag }: { action: ContainerAction; imageTag: s
     return { path: action, body: undefined };
   }
 
-  return { path: 'deploy-image', body: JSON.stringify({ imageTag }) };
+  return { path: 'deploy-image', body: { imageTag } };
 };
 
 /**
@@ -147,23 +148,16 @@ export const runContainerAction = async ({
 
   const request = getRequest({ action, imageTag });
   const path = `/v1/projects/${project}/compute/containers/${encodeURIComponent(resourceId)}/${request.path}`;
-  const headers: Record<string, string> = { Authorization: `Bearer ${credentials.token}`, 'User-Agent': userAgent };
-
-  if (request.body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await requestApi({
-    url: `${credentials.endpoint}${path}`,
-    init: {
-      method: 'POST',
-      headers,
-      body: request.body,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
-      redirect: 'error',
-      cache: 'no-store',
-    },
+  const response = await sendAuthorizedRequest({
+    endpoint: credentials.endpoint,
+    token: credentials.token,
+    path,
+    method: 'POST',
+    body: request.body,
+    headers: {},
+    timeoutMs: REQUEST_TIMEOUT_MS,
     debug,
+    signal,
   }).catch(() => {
     signal.throwIfAborted();
     throw new Error(

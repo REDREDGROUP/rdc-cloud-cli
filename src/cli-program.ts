@@ -5,6 +5,7 @@ import { cliVersion } from './user-agent.js';
 
 type SelectionOptions = {
   apiUrl?: string;
+  debug?: boolean;
   workspace?: string;
   group?: string;
   environment?: string;
@@ -229,9 +230,9 @@ export const createProgram = (signal: AbortSignal, runtimeCommand: string[], has
         name === 'whoami' ? 'Show the authenticated account' : 'Revoke the active token; clear its saved login if used',
       )
       .action(async (_options, command: Command) => {
-        const { apiUrl } = command.optsWithGlobals<SelectionOptions>();
+        const { apiUrl, debug } = command.optsWithGlobals<SelectionOptions>();
         const { accountCommand } = await import('./account.js');
-        await accountCommand({ command: name, apiUrl, signal });
+        await accountCommand({ command: name, apiUrl, debug: debug === true, signal });
       });
   }
   program.commandsGroup('Compute:');

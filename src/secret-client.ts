@@ -1,6 +1,6 @@
-import { z } from 'zod';
+import type { z } from 'zod';
+import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance } from './api-request.js';
 import { requestCredentials } from './request-credentials.js';
-import { userAgent } from './user-agent.js';
 
 /** The environment has protection rules; the user must approve this export by authenticating again. */
 export class EnvaultApprovalRequiredError extends Error {
@@ -35,7 +35,17 @@ const knownMessages: Record<string, string> = {
   ENVAULT_REFERENCE_INVALID: 'A value contains an invalid shared secret reference.',
 };
 
-export const secretClient = async ({ apiUrl, signal }: { apiUrl?: string; signal: AbortSignal }) => {
+const REQUEST_TIMEOUT_MS = 120000;
+
+export const secretClient = async ({
+  apiUrl,
+  debug,
+  signal,
+}: {
+  apiUrl: string | undefined;
+  debug: boolean;
+  signal: AbortSignal;
+}) => {
   const credentials = await requestCredentials(apiUrl);
   const endpoint = credentials.endpoint;
   const request = async <T>({
@@ -47,31 +57,26 @@ export const secretClient = async ({ apiUrl, signal }: { apiUrl?: string; signal
   }: {
     path: string;
     schema: z.ZodType<T>;
-    method?: string;
+    method?: 'GET' | 'POST' | 'PUT';
     body?: Record<string, unknown>;
     headers?: Record<string, string>;
   }) => {
-    const contentType: Record<string, string> = body ? { 'Content-Type': 'application/json' } : {};
-    const response = await fetch(`${endpoint}${path}`, {
+    const response = await sendAuthorizedRequest({
+      endpoint,
+      token: credentials.token,
+      path,
       method,
-      headers: {
-        ...headers,
-        ...contentType,
-        Authorization: `Bearer ${credentials.token}`,
-        'User-Agent': userAgent,
-      },
-      body: body ? JSON.stringify(body) : undefined,
-      signal: AbortSignal.any([signal, AbortSignal.timeout(120000)]),
-      redirect: 'error',
-      cache: 'no-store',
+      body,
+      headers,
+      timeoutMs: REQUEST_TIMEOUT_MS,
+      debug,
+      signal,
     }).catch(() => {
       signal.throwIfAborted();
       throw new Error('Developer API request failed. Check your connection and try again.');
     });
     if (!response.ok) {
-      const errorBody: unknown = await response.json().catch(() => null);
-      const error = z.object({ message: z.string() }).safeParse(errorBody);
-      const code = error.success ? error.data.message : null;
+      const { code, requiredPermission, suggestedRoles } = await readErrorDetail(response);
       if (response.status === 403 && code === 'ENVAULT_APPROVAL_REQUIRED') {
         throw new EnvaultApprovalRequiredError();
       }
@@ -83,7 +88,7 @@ export const secretClient = async ({ apiUrl, signal }: { apiUrl?: string; signal
 
       const message = code ? knownMessages[code] : undefined;
       if (message) {
-        throw new Error(message);
+        throw new Error(withPermissionGuidance({ message, requiredPermission, suggestedRoles }));
       }
 
       if (response.status === 429 && code === 'ENVAULT_APPROVAL_RATE_LIMITED') {

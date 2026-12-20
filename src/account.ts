@@ -1,16 +1,20 @@
 import { z } from 'zod';
+import { sendAuthorizedRequest } from './api-request.js';
 import { clearCredentials } from './config.js';
 import { requestCredentials, SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
-import { userAgent } from './user-agent.js';
+
+const REQUEST_TIMEOUT_MS = 15000;
 
 const profileSchema = z.object({ id: z.string(), email: z.string().nullable(), name: z.string().nullable() });
 export const accountCommand = async ({
   command,
   apiUrl,
+  debug,
   signal,
 }: {
   command: 'whoami' | 'logout';
-  apiUrl?: string;
+  apiUrl: string | undefined;
+  debug: boolean;
   signal: AbortSignal;
 }) => {
   const credentials = await requestCredentials(apiUrl);
@@ -23,11 +27,16 @@ export const accountCommand = async ({
   const path = command === 'whoami' ? 'profile' : 'logout';
   const method = command === 'whoami' ? 'GET' : 'POST';
 
-  const response = await fetch(`${endpoint}/v1/auth/${path}`, {
+  const response = await sendAuthorizedRequest({
+    endpoint,
+    token: credentials.token,
+    path: `/v1/auth/${path}`,
     method,
-    headers: { 'User-Agent': userAgent, Authorization: `Bearer ${credentials.token}` },
-    signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    redirect: 'error',
+    body: undefined,
+    headers: {},
+    timeoutMs: REQUEST_TIMEOUT_MS,
+    debug,
+    signal,
   });
 
   if (command === 'logout' && (response.ok || response.status === 401)) {

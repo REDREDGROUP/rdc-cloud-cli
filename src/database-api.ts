@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import { getPermissionGuidance, readErrorDetail, requestApi } from './api-request.js';
+import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance } from './api-request.js';
 import { requestCredentials, SERVICE_ACCOUNT_TOKEN_UNSUPPORTED } from './request-credentials.js';
-import { userAgent } from './user-agent.js';
 
 export type DatabaseKind = 'rdb' | 'mdb';
 
@@ -86,7 +85,7 @@ export const createDatabaseClient = async ({
     throw new Error(`${SERVICE_ACCOUNT_TOKEN_UNSUPPORTED} Sign in with rdc login to create resources.`);
   }
 
-  const basePath = `${credentials.endpoint}/v1/projects/${project}/provisioning/${databaseLabels[kind].path}`;
+  const basePath = `/v1/projects/${project}/provisioning/${databaseLabels[kind].path}`;
 
   const request = async <T>({
     path,
@@ -101,23 +100,16 @@ export const createDatabaseClient = async ({
     schema: z.ZodType<T>;
     status: number;
   }) => {
-    const headers: Record<string, string> = { Authorization: `Bearer ${credentials.token}`, 'User-Agent': userAgent };
-
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-    }
-
-    const response = await requestApi({
-      url: `${basePath}${path}`,
-      init: {
-        method,
-        headers,
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
-        redirect: 'error',
-        cache: 'no-store',
-      },
+    const response = await sendAuthorizedRequest({
+      endpoint: credentials.endpoint,
+      token: credentials.token,
+      path: `${basePath}${path}`,
+      method,
+      body,
+      headers: {},
+      timeoutMs: REQUEST_TIMEOUT_MS,
       debug,
+      signal,
     }).catch(() => {
       signal.throwIfAborted();
       throw new Error('The RDC API did not respond. Check Console before retrying a create request.');
@@ -127,13 +119,9 @@ export const createDatabaseClient = async ({
       const { code: errorCode, requiredPermission, suggestedRoles } = await readErrorDetail(response);
       const knownError = errorCode === null ? undefined : knownErrors[errorCode];
       const detail = errorCode === null ? `HTTP ${response.status}` : `HTTP ${response.status}, ${errorCode}`;
-      const failure = knownError ? `${knownError} (${errorCode})` : `Request failed (${detail}).`;
+      const message = knownError ? `${knownError} (${errorCode})` : `Request failed (${detail}).`;
 
-      if (requiredPermission === null) {
-        throw new Error(failure);
-      }
-
-      throw new Error(`${failure} ${getPermissionGuidance({ requiredPermission, suggestedRoles })}`);
+      throw new Error(withPermissionGuidance({ message, requiredPermission, suggestedRoles }));
     }
 
     const parsed = schema.safeParse(await response.json().catch(() => null));
