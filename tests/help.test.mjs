@@ -22,9 +22,32 @@ test('root and nested help succeed without accessing credential storage', () => 
   }
   assert.match(run([]).stdout, /Environment:[\s\S]*RDC_TOKEN/);
   assert.equal(run(['--version']).status, 0);
-  assert.match(run([]).stdout, /Commands:[\s\S]*login[\s\S]*secret/);
+  assert.match(
+    run([]).stdout,
+    /Usage: rdc <group> <command>[\s\S]*Account:[\s\S]*login[\s\S]*Compute:[\s\S]*ce[\s\S]*Secrets:[\s\S]*secret[\s\S]*CLI:[\s\S]*help \[command\]/,
+  );
+  assert.match(
+    run(['secret']).stdout,
+    /Setup:[\s\S]*configure[\s\S]*Read:[\s\S]*list[\s\S]*history[\s\S]*Change:[\s\S]*set[\s\S]*Use:[\s\S]*download[\s\S]*run /,
+  );
+  assert.match(run(['help', 'ce']).stdout, /Usage: rdc ce/);
   assert.match(run(['secret', 'download', '--help']).stdout, /--format <format>/);
   assert.doesNotMatch(run(['secret', 'configure', '--help']).stdout, /--output/);
+});
+
+test('secret run replaces runtime, which keeps working without a help entry', () => {
+  assert.doesNotMatch(run(['secret']).stdout, /runtime/);
+  for (const name of ['run', 'runtime']) {
+    const help = run(['secret', name, '--help']);
+
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(help.stdout, new RegExp(`Usage: rdc secret ${name} \\[options\\] -- <command>`));
+    assert.match(help.stdout, /--scope <scope>/);
+  }
+  const misplaced = run(['secret', 'list', '--', 'env']);
+
+  assert.equal(misplaced.status, 1);
+  assert.match(misplaced.stderr, /-- is supported only for rdc secret run\./);
 });
 
 test('invalid commands and unrelated flags fail before credential access', () => {
@@ -35,6 +58,7 @@ test('invalid commands and unrelated flags fail before credential access', () =>
     ['secret', 'runtime', '--format', 'json'],
     ['login', '--', 'extra'],
     ['secret', 'download', '--format', 'invalid'],
+    ['secret', 'download', '--scope', 'invalid'],
   ]) {
     const result = run(args);
     assert.equal(result.status, 1);

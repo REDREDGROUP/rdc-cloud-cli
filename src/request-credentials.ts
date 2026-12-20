@@ -3,7 +3,7 @@ import { readCredentials } from './config.js';
 import { environmentTokenSchema } from './credential-record.js';
 
 export const SERVICE_ACCOUNT_TOKEN_UNSUPPORTED =
-  'Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc secret download and rdc secret runtime.';
+  'Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc secret download and rdc secret run.';
 
 export const requestCredentials = async (apiUrl: string | undefined) => {
   const environmentToken = process.env.RDC_TOKEN;

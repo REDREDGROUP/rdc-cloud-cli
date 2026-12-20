@@ -16,7 +16,7 @@ const versionSchema = z.object({
 // These print a script or run the update itself.
 const silentCommands = new Set(['update', 'completion']);
 // Their output or child process owns the terminal.
-const promptFreeCommands = new Set(['runtime', 'download']);
+const promptFreeCommands = new Set(['run', 'runtime', 'download']);
 
 export class UpdateInstalled extends Error {}
 
