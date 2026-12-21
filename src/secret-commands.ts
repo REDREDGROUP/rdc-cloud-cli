@@ -74,6 +74,16 @@ export const registerSecretCommands = ({
     const { configureSecrets } = await import('./secret-configure.js');
     await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
   });
+  secret
+    .command('status')
+    .helpGroup('Setup:')
+    .summary('Show the environment selected for this directory')
+    .description('Show the Envault selection for this directory and the directory it was saved in')
+    .option('--json', 'Print the selection as JSON')
+    .action(async (options: { json?: boolean }) => {
+      const { showSecretStatus } = await import('./secret-status.js');
+      await showSecretStatus({ json: options.json === true });
+    });
   selectionCommand(secret.command('list').helpGroup('Read:').description('List secret key names without values'))
     .addOption(scopeOption())
     .option('--json', 'Print key metadata as JSON')

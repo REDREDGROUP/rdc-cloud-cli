@@ -2,7 +2,7 @@
 import './helpers/register-keyring.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -123,15 +123,37 @@ test('configure, download, safe replacement and runtime work through Developer A
         process.env.RDC_TEST_CONFIG_DIR = previousConfigDirectory;
       }
     }
-    assert.equal(
-      (await run(['secret', 'configure', '--workspace', workspace, '--group', 'backend', '--environment', 'develop']))
-        .code,
-      0,
-    );
+    const unconfigured = await run(['secret', 'status']);
+    assert.equal(unconfigured.code, 1);
+    assert.match(unconfigured.stderr, /No Envault selection.*Run rdc secret configure\./);
+    const configured = await run([
+      'secret',
+      'configure',
+      '--workspace',
+      workspace,
+      '--group',
+      'backend',
+      '--environment',
+      'develop',
+    ]);
+    assert.equal(configured.code, 0, configured.stderr);
+    assert.equal(configured.stdout, '');
+    assert.match(configured.stderr, new RegExp(`workspace +Workspace \\(${workspace}\\)`));
     const selections = await readdir(join(configDirectory, 'envault'));
     assert.equal(selections.length, 1);
     assert.ok(!(await readFile(join(configDirectory, 'envault', selections[0]), 'utf8')).includes(secret));
     await assert.rejects(stat(join(directory, '.rdc')), { code: 'ENOENT' });
+    const status = await run(['secret', 'status']);
+    assert.equal(status.code, 0, status.stderr);
+    assert.match(status.stdout, /^NAME +VALUE +SCOPE\n/);
+    assert.match(status.stdout, new RegExp(`workspace +${workspace} +\\S`));
+    assert.match(status.stdout, /group +backend +\S[\s\S]*environment +develop +\S/);
+    const statusJson = JSON.parse((await run(['secret', 'status', '--json'])).stdout);
+    assert.deepEqual(
+      { workspace: statusJson.workspace, group: statusJson.group, environment: statusJson.environment },
+      { workspace, group: 'backend', environment: 'develop' },
+    );
+    assert.equal(statusJson.directory, await realpath(directory));
     const fileless = await run([
       'secret',
       'runtime',
