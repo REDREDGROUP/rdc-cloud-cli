@@ -31,19 +31,25 @@ export const showSecretStatus = async ({ json }: { json: boolean }) => {
     throw new Error('No Envault selection for this directory or its parents. Run rdc secret configure.');
   }
 
-  const isFile = configuration.source === 'file';
-  const isTrusted = !isFile || (await isProjectFileTrusted(configuration));
+  if (configuration.source === 'saved') {
+    const output = json
+      ? JSON.stringify({ ...configuration, trusted: true }, null, 2)
+      : formatSelectionTable({ ...configuration, scope: configuration.directory });
+
+    process.stdout.write(`${output}\n`);
+    return;
+  }
+
+  const isTrusted = await isProjectFileTrusted(configuration);
 
   if (json) {
     process.stdout.write(`${JSON.stringify({ ...configuration, trusted: isTrusted }, null, 2)}\n`);
     return;
   }
 
-  const scope = isFile ? configuration.path : configuration.directory;
-
-  process.stdout.write(`${formatSelectionTable({ ...configuration, scope })}\n`);
+  process.stdout.write(`${formatSelectionTable({ ...configuration, scope: configuration.path })}\n`);
 
   if (!isTrusted) {
-    console.error('\nNot trusted yet. Review the selection, then run rdc secret trust.');
+    console.error('\nNot confirmed yet. Review the selection, then run rdc init.');
   }
 };

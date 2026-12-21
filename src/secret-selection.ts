@@ -1,7 +1,6 @@
 import { ensureProjectFileTrusted } from './project-file-trust.js';
 import { readSecretConfiguration } from './secret-configuration.js';
 
-/** Selection commands may inherit from; an rdc.yaml selection is confirmed once before its first use. */
 export const readActiveSelection = async ({ endpoint, signal }: { endpoint: string; signal: AbortSignal }) => {
   const configuration = await readSecretConfiguration();
 
@@ -10,6 +9,7 @@ export const readActiveSelection = async ({ endpoint, signal }: { endpoint: stri
   }
 
   if (configuration.source === 'file') {
+    // A repository can name any workspace, so its selection is confirmed once before values are read.
     await ensureProjectFileTrusted({ selection: configuration, signal });
 
     return configuration;

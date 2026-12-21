@@ -39,7 +39,7 @@ const readSavedSelection = async (directory: string) => {
   }
 };
 
-/** Nearest directory wins; in one directory rdc.yaml wins over the selection saved for this user. */
+// Nearest directory wins; in one directory rdc.yaml wins over the selection saved for this user.
 export const readSecretConfiguration = async (): Promise<ActiveSecretConfiguration | null> => {
   let directory = await realpath(process.cwd());
   while (true) {

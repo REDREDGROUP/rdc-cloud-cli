@@ -79,22 +79,24 @@ const fixture = async (run) => {
   }
 };
 
-test('configure --file writes rdc.yaml, keeps other content and is trusted by its author', () =>
+test('init writes rdc.yaml, keeps other content and is confirmed for its author', () =>
   fixture(async ({ root, project, invoke, downloads }) => {
     const path = join(project, 'rdc.yaml');
     await writeFile(path, '# kept comment\nother:\n  key: value\n');
 
     const selection = ['--workspace', workspace, '--group', 'backend', '--environment', 'production'];
-    const configured = await invoke(['secret', 'configure', '--file', ...selection]);
+    const configured = await invoke(['init', ...selection]);
     assert.equal(configured.code, 0, configured.stderr);
     assert.equal(configured.stdout, '');
-    assert.match(configured.stderr, /Saved Envault selection to .*rdc\.yaml/);
+    assert.match(configured.stderr, /Saved the selection to .*rdc\.yaml/);
 
     const contents = await readFile(path, 'utf8');
     assert.match(contents, /# kept comment\nother:\n {2}key: value\n/);
     assert.match(
       contents,
-      new RegExp(`secret:\\n {2}workspace: ${workspace}\\n {2}group: backend\\n {2}environment: production\\n`),
+      new RegExp(
+        `secret:\\n {2}workspace: ${workspace} # Workspace\\n {2}group: backend\\n {2}environment: production\\n`,
+      ),
     );
     assert.ok(!contents.includes(token));
     assert.deepEqual(await readdir(join(root, 'config')), ['trusted']);
@@ -112,10 +114,10 @@ test('configure --file writes rdc.yaml, keeps other content and is trusted by it
 
     const shadowed = await invoke(['secret', 'configure', ...selection]);
     assert.equal(shadowed.code, 1);
-    assert.match(shadowed.stderr, /rdc\.yaml in this directory sets the selection.*configure --file/);
+    assert.match(shadowed.stderr, /rdc\.yaml in this directory sets the selection\. Run rdc init/);
   }));
 
-test('an rdc.yaml from elsewhere is not used until trusted, and again after it changes', () =>
+test('an rdc.yaml from elsewhere is not used until confirmed, and again after it changes', () =>
   fixture(async ({ project, invoke, downloads }) => {
     const path = join(project, 'rdc.yaml');
     const nested = join(project, 'packages', 'api');
@@ -125,7 +127,7 @@ test('an rdc.yaml from elsewhere is not used until trusted, and again after it c
     const status = await invoke(['secret', 'status'], nested);
     assert.equal(status.code, 0, status.stderr);
     assert.match(status.stdout, /group +backend/);
-    assert.match(status.stderr, /Not trusted yet.*rdc secret trust/);
+    assert.match(status.stderr, /Not confirmed yet.*rdc init/);
 
     for (const args of [
       ['secret', 'download', '--stdout'],
@@ -134,7 +136,7 @@ test('an rdc.yaml from elsewhere is not used until trusted, and again after it c
     ]) {
       const refused = await invoke(args, nested);
       assert.equal(refused.code, 1);
-      assert.match(refused.stderr, /rdc\.yaml is new or changed\. Review it, then run rdc secret trust\./);
+      assert.match(refused.stderr, /rdc\.yaml is new or changed\. Review it, then run rdc init/);
     }
     assert.deepEqual(downloads, []);
 
@@ -145,19 +147,27 @@ test('an rdc.yaml from elsewhere is not used until trusted, and again after it c
     assert.equal(explicit.code, 0, explicit.stderr);
     assert.deepEqual(downloads, ['worker/develop']);
 
-    const unconfirmed = await invoke(['secret', 'trust'], nested);
+    const unconfirmed = await invoke(['init'], nested);
     assert.equal(unconfirmed.code, 1);
     assert.match(unconfirmed.stderr, /environment +production[\s\S]*pass --yes/);
 
-    const trusted = await invoke(['secret', 'trust', '--yes'], nested);
+    const trusted = await invoke(['init', '--yes'], nested);
     assert.equal(trusted.code, 0, trusted.stderr);
     assert.equal((await invoke(['secret', 'download', '--stdout'], nested)).code, 0);
     assert.deepEqual(downloads, ['worker/develop', 'backend/production']);
-    assert.match((await invoke(['secret', 'trust'], nested)).stderr, /Already trusted\./);
 
     await writeFile(path, projectFile({ environment: 'develop' }));
     assert.equal((await invoke(['secret', 'download', '--stdout'], nested)).code, 1);
     assert.equal(downloads.length, 2);
+
+    const changed = await invoke(
+      ['init', '--workspace', workspace, '--group', 'backend', '--environment', 'production'],
+      nested,
+    );
+    assert.equal(changed.code, 0, changed.stderr);
+    assert.match(await readFile(path, 'utf8'), /# shared selection\n[\s\S]*environment: production\n/);
+    await assert.rejects(readFile(join(nested, 'rdc.yaml')), { code: 'ENOENT' });
+    assert.equal((await invoke(['secret', 'download', '--stdout'], nested)).code, 0);
   }));
 
 test('the nearest directory wins and an invalid rdc.yaml is reported with its path', () =>
@@ -176,7 +186,9 @@ test('the nearest directory wins and an invalid rdc.yaml is reported with its pa
     assert.equal(invalid.code, 1);
     assert.match(invalid.stderr, /Invalid .*rdc\.yaml\. Set secret\.workspace/);
 
+    await writeFile(join(project, 'rdc.yaml'), `# ${'x'.repeat(70_000)}\n`);
+    assert.match((await invoke(['secret', 'status'])).stderr, /rdc\.yaml is too large/);
+
     await writeFile(join(project, 'rdc.yaml'), 'other: true\n');
     assert.match((await invoke(['secret', 'status'])).stderr, /No Envault selection/);
-    assert.equal((await invoke(['secret', 'trust', '--yes'])).code, 1);
   }));

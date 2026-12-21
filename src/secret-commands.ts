@@ -16,7 +16,6 @@ type SelectionOptions = {
   description?: string;
   yes?: boolean;
   limit?: number;
-  file?: boolean;
 };
 
 const selectionCommand = (command: Command) =>
@@ -45,6 +44,27 @@ const scopeOption = () =>
     'workspace-defaults',
   ]);
 
+export const registerInitCommand = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
+  selectionCommand(
+    program
+      .command('init')
+      .summary('Create, change or confirm rdc.yaml for this repository')
+      .description(
+        'Select the Envault environment for this repository and save it in rdc.yaml, or confirm the rdc.yaml already there',
+      ),
+  )
+    .option('--yes', 'Use the rdc.yaml already there without a prompt')
+    .addHelpText(
+      'after',
+      '\nrdc.yaml holds no secret values and is meant to be committed. The nearest rdc.yaml above the current directory applies.',
+    )
+    .action(async (_options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { initProject } = await import('./init.js');
+      await initProject({ ...options, yes: options.yes === true, signal });
+    });
+};
+
 export const registerSecretCommands = ({
   program,
   runtimeCommand,
@@ -60,7 +80,7 @@ export const registerSecretCommands = ({
     .description('Envault: read, change and inject secrets')
     .addHelpText(
       'after',
-      '\nSelections are saved under ~/.rdc for the current directory, or in rdc.yaml with configure --file.\nSubfolders inherit the nearest selection; in one directory rdc.yaml wins.',
+      '\nSelections are saved under ~/.rdc for the current directory, or shared in rdc.yaml by rdc init.\nSubfolders inherit the nearest selection; in one directory rdc.yaml wins.',
     )
     .action(() => {
       secret.outputHelp();
@@ -69,15 +89,14 @@ export const registerSecretCommands = ({
     secret
       .command('configure')
       .helpGroup('Setup:')
-      .summary('Select the environment for this directory')
-      .description('Select the Envault environment for this directory'),
-  )
-    .option('--file', 'Save to rdc.yaml in this directory, to commit and share with the repository')
-    .action(async (_options, command: Command) => {
-      const options = command.optsWithGlobals<SelectionOptions>();
-      const { configureSecrets } = await import('./secret-configure.js');
-      await configureSecrets({ ...options, file: options.file === true, signal });
-    });
+      .summary('Select the environment for this directory, for you only')
+      .description(
+        'Select the Envault environment for this directory and save it for you only; use rdc init to share it',
+      ),
+  ).action(async (_options, command: Command) => {
+    const { configureSecrets } = await import('./secret-configure.js');
+    await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
+  });
   secret
     .command('status')
     .helpGroup('Setup:')
@@ -87,16 +106,6 @@ export const registerSecretCommands = ({
     .action(async (options: { json?: boolean }) => {
       const { showSecretStatus } = await import('./secret-status.js');
       await showSecretStatus({ json: options.json === true });
-    });
-  secret
-    .command('trust')
-    .helpGroup('Setup:')
-    .summary('Allow the rdc.yaml selection for this directory')
-    .description('Review the rdc.yaml selection that applies to this directory and allow secret commands to use it')
-    .option('--yes', 'Trust without a confirmation prompt')
-    .action(async (options: { yes?: boolean }) => {
-      const { trustSecretFile } = await import('./secret-trust.js');
-      await trustSecretFile({ yes: options.yes === true, signal });
     });
   selectionCommand(secret.command('list').helpGroup('Read:').description('List secret key names without values'))
     .addOption(scopeOption())

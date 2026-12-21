@@ -63,13 +63,15 @@ export const ensureProjectFileTrusted = async ({
   selection: ProjectFileSelection;
   signal: AbortSignal;
 }) => {
-  if (await isProjectFileTrusted(selection)) {
+  const isTrusted = await isProjectFileTrusted(selection);
+
+  if (isTrusted) {
     return;
   }
 
   await confirmOrThrow({
     message: `Use ${selection.group}/${selection.environment} in workspace ${selection.workspace} from ${selection.path}?`,
-    nonInteractiveError: `${selection.path} is new or changed. Review it, then run rdc secret trust.`,
+    nonInteractiveError: `${selection.path} is new or changed. Review it, then run rdc init (with --yes when there is no terminal).`,
     cancelledError: `${selection.path} was not trusted. Nothing was read or changed.`,
     signal,
   });

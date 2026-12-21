@@ -20,19 +20,25 @@ export type ProjectSelection = NonNullable<z.infer<typeof projectFileSchema>['se
 const isMissingFile = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 const readProjectFile = async (path: string) => {
-  try {
-    const { size } = await stat(path);
-
-    if (size > MAX_PROJECT_FILE_BYTES) {
-      throw new Error('File is too large.');
-    }
-
-    return await readFile(path, 'utf8');
-  } catch (error) {
+  const file = await stat(path).catch((error: unknown) => {
     if (isMissingFile(error)) {
       return null;
     }
 
+    throw new Error(`Unable to read ${path}. Check the file and its permissions.`);
+  });
+
+  if (file === null) {
+    return null;
+  }
+
+  if (file.size > MAX_PROJECT_FILE_BYTES) {
+    throw new Error(`${path} is too large. Keep it under 64 KB.`);
+  }
+
+  try {
+    return await readFile(path, 'utf8');
+  } catch {
     throw new Error(`Unable to read ${path}. Check the file and its permissions.`);
   }
 };
@@ -63,22 +69,31 @@ export const readProjectSelection = async (directory: string) => {
 export const writeProjectSelection = async ({
   directory,
   selection,
+  workspaceName,
   signal,
 }: {
   directory: string;
   selection: ProjectSelection;
+  workspaceName: string;
   signal: AbortSignal;
 }) => {
   const path = join(directory, PROJECT_FILE_NAME);
   const contents = await readProjectFile(path);
-  const { parseDocument } = await import('yaml');
+  const { isMap, isScalar, parseDocument } = await import('yaml');
   const document = parseDocument(contents ?? '');
 
   if (document.errors.length > 0) {
-    throw new Error(`Invalid ${path}. Fix or remove the file, then run rdc secret configure --file again.`);
+    throw new Error(`Invalid ${path}. Fix or remove the file, then run rdc init again.`);
   }
 
-  document.setIn(['secret'], document.createNode(selection));
+  const section = document.createNode(selection);
+  const workspace = isMap(section) ? section.get('workspace', true) : undefined;
+
+  if (isScalar(workspace)) {
+    workspace.comment = ` ${workspaceName.replace(/\p{Cc}+/gu, ' ')}`;
+  }
+
+  document.setIn(['secret'], section);
 
   try {
     await writeFile(path, document.toString(), { signal });
