@@ -16,6 +16,7 @@ type SelectionOptions = {
   description?: string;
   yes?: boolean;
   limit?: number;
+  file?: boolean;
 };
 
 const selectionCommand = (command: Command) =>
@@ -59,7 +60,7 @@ export const registerSecretCommands = ({
     .description('Envault: read, change and inject secrets')
     .addHelpText(
       'after',
-      '\nSelections are saved under ~/.rdc for the current directory. Subfolders inherit the nearest selection.',
+      '\nSelections are saved under ~/.rdc for the current directory, or in rdc.yaml with configure --file.\nSubfolders inherit the nearest selection; in one directory rdc.yaml wins.',
     )
     .action(() => {
       secret.outputHelp();
@@ -70,10 +71,13 @@ export const registerSecretCommands = ({
       .helpGroup('Setup:')
       .summary('Select the environment for this directory')
       .description('Select the Envault environment for this directory'),
-  ).action(async (_options, command: Command) => {
-    const { configureSecrets } = await import('./secret-configure.js');
-    await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });
-  });
+  )
+    .option('--file', 'Save to rdc.yaml in this directory, to commit and share with the repository')
+    .action(async (_options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { configureSecrets } = await import('./secret-configure.js');
+      await configureSecrets({ ...options, file: options.file === true, signal });
+    });
   secret
     .command('status')
     .helpGroup('Setup:')
@@ -83,6 +87,16 @@ export const registerSecretCommands = ({
     .action(async (options: { json?: boolean }) => {
       const { showSecretStatus } = await import('./secret-status.js');
       await showSecretStatus({ json: options.json === true });
+    });
+  secret
+    .command('trust')
+    .helpGroup('Setup:')
+    .summary('Allow the rdc.yaml selection for this directory')
+    .description('Review the rdc.yaml selection that applies to this directory and allow secret commands to use it')
+    .option('--yes', 'Trust without a confirmation prompt')
+    .action(async (options: { yes?: boolean }) => {
+      const { trustSecretFile } = await import('./secret-trust.js');
+      await trustSecretFile({ yes: options.yes === true, signal });
     });
   selectionCommand(secret.command('list').helpGroup('Read:').description('List secret key names without values'))
     .addOption(scopeOption())

@@ -1,5 +1,7 @@
 import { realpath } from 'node:fs/promises';
 import { z } from 'zod';
+import { PROJECT_FILE_NAME, readProjectSelection, writeProjectSelection } from './project-file.js';
+import { trustProjectFile } from './project-file-trust.js';
 import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
 import { readSecretConfiguration, saveSecretConfiguration } from './secret-configuration.js';
@@ -15,6 +17,7 @@ export const configureSecrets = async ({
   workspace,
   group,
   environment,
+  file,
   signal,
 }: {
   apiUrl?: string;
@@ -22,6 +25,7 @@ export const configureSecrets = async ({
   workspace?: string;
   group?: string;
   environment?: string;
+  file: boolean;
   signal: AbortSignal;
 }) => {
   const client = await secretClient({ apiUrl, debug: debug === true, signal });
@@ -32,6 +36,14 @@ export const configureSecrets = async ({
   });
 
   const directory = await realpath(process.cwd());
+  const hasProjectSelection = !file && (await readProjectSelection(directory)) !== null;
+
+  if (hasProjectSelection) {
+    throw new Error(
+      `${PROJECT_FILE_NAME} in this directory sets the selection. Run rdc secret configure --file to change it.`,
+    );
+  }
+
   const selectOption = async ({
     message,
     parameters,
@@ -89,7 +101,7 @@ export const configureSecrets = async ({
   };
   // An unreadable saved selection must not block choosing a new one.
   const active = await readSecretConfiguration().catch(() => null);
-  const isSameApi = active?.apiUrl === client.endpoint;
+  const isSameApi = active?.source === 'file' || active?.apiUrl === client.endpoint;
   const current = isSameApi ? active : null;
   const selectedWorkspace = await selectOption({
     message: 'Workspace',
@@ -118,6 +130,16 @@ export const configureSecrets = async ({
     environment: selectedEnvironment.name,
   };
   const workspaceLabel = `${selectedWorkspace.name} (${selectedWorkspace.id})`;
+
+  if (file) {
+    const path = await writeProjectSelection({ directory, selection, signal });
+
+    await trustProjectFile({ selection: { path, ...selection }, signal });
+
+    console.error(`Saved Envault selection to ${path}. Commit it to share the selection with this repository.`);
+    console.error(`\n${formatSelectionTable({ ...selection, workspace: workspaceLabel, scope: path })}`);
+    return;
+  }
 
   await saveSecretConfiguration({ selection: { apiUrl: client.endpoint, ...selection }, signal });
 

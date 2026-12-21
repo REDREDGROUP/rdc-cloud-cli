@@ -36,7 +36,7 @@ const openTarget = async ({ signal, ...options }: TargetOptions & { signal: Abor
 
   assertUserToken({ isServiceAccount: client.isServiceAccount, hint: null });
 
-  const target = await resolveSecretTarget({ endpoint: client.endpoint, ...options });
+  const target = await resolveSecretTarget({ endpoint: client.endpoint, ...options, signal });
 
   return { client, target };
 };

@@ -141,7 +141,14 @@ export const setSecrets = async ({
 
   assertUserToken({ isServiceAccount: client.isServiceAccount, hint: null });
 
-  const target = await resolveSecretTarget({ endpoint: client.endpoint, workspace, scope, group, environment });
+  const target = await resolveSecretTarget({
+    endpoint: client.endpoint,
+    workspace,
+    scope,
+    group,
+    environment,
+    signal,
+  });
   const secrets = await collectSecrets({ key, fromFile, description, signal });
   if (secrets.length > MAX_SECRETS) {
     throw new Error(`At most ${MAX_SECRETS} keys can be set at once.`);
