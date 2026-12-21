@@ -44,6 +44,27 @@ const scopeOption = () =>
     'workspace-defaults',
   ]);
 
+export const registerInitCommand = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
+  selectionCommand(
+    program
+      .command('init')
+      .summary('Create, change or confirm rdc.yaml for this repository')
+      .description(
+        'Select the Envault environment for this repository and save it in rdc.yaml, or confirm the rdc.yaml already there',
+      ),
+  )
+    .option('--yes', 'Use the rdc.yaml already there without a prompt')
+    .addHelpText(
+      'after',
+      '\nrdc.yaml holds no secret values and is meant to be committed. The nearest rdc.yaml above the current directory applies.',
+    )
+    .action(async (_options, command: Command) => {
+      const options = command.optsWithGlobals<SelectionOptions>();
+      const { initProject } = await import('./init.js');
+      await initProject({ ...options, yes: options.yes === true, signal });
+    });
+};
+
 export const registerSecretCommands = ({
   program,
   runtimeCommand,
@@ -59,7 +80,7 @@ export const registerSecretCommands = ({
     .description('Envault: read, change and inject secrets')
     .addHelpText(
       'after',
-      '\nSelections are saved under ~/.rdc for the current directory. Subfolders inherit the nearest selection.',
+      '\nSelections are saved under ~/.rdc for the current directory, or shared in rdc.yaml by rdc init.\nSubfolders inherit the nearest selection; in one directory rdc.yaml wins.',
     )
     .action(() => {
       secret.outputHelp();
@@ -68,8 +89,10 @@ export const registerSecretCommands = ({
     secret
       .command('configure')
       .helpGroup('Setup:')
-      .summary('Select the environment for this directory')
-      .description('Select the Envault environment for this directory'),
+      .summary('Select the environment for this directory, for you only')
+      .description(
+        'Select the Envault environment for this directory and save it for you only; use rdc init to share it',
+      ),
   ).action(async (_options, command: Command) => {
     const { configureSecrets } = await import('./secret-configure.js');
     await configureSecrets({ ...command.optsWithGlobals<SelectionOptions>(), signal });

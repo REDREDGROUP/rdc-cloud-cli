@@ -1,37 +1,43 @@
 import { realpath } from 'node:fs/promises';
 import { z } from 'zod';
+import { PROJECT_FILE_NAME, readProjectSelection } from './project-file.js';
 import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
-import { readSecretConfiguration, saveSecretConfiguration } from './secret-configuration.js';
+import {
+  type ActiveSecretConfiguration,
+  readSecretConfiguration,
+  saveSecretConfiguration,
+} from './secret-configuration.js';
 import { formatSelectionTable } from './secret-status.js';
 
 const pageSchema = z.object({
   items: z.array(z.object({ id: z.uuid(), name: z.string() })),
   nextCursor: z.uuid().nullable(),
 });
-export const configureSecrets = async ({
-  apiUrl,
-  debug,
+
+export const readPreferredSelection = async ({ endpoint }: { endpoint: string }) => {
+  // An unreadable saved selection must not block choosing a new one.
+  const active = await readSecretConfiguration().catch(() => null);
+  const isSameApi = active?.source === 'file' || active?.apiUrl === endpoint;
+
+  return isSameApi ? active : null;
+};
+
+export const chooseSecretSelection = async ({
+  client,
   workspace,
   group,
   environment,
+  current,
   signal,
 }: {
-  apiUrl?: string;
-  debug?: boolean;
+  client: Awaited<ReturnType<typeof secretClient>>;
   workspace?: string;
   group?: string;
   environment?: string;
+  current: ActiveSecretConfiguration | null;
   signal: AbortSignal;
 }) => {
-  const client = await secretClient({ apiUrl, debug: debug === true, signal });
-
-  assertUserToken({
-    isServiceAccount: client.isServiceAccount,
-    hint: 'Pass --workspace, --group and --environment to rdc secret download or run instead.',
-  });
-
-  const directory = await realpath(process.cwd());
   const selectOption = async ({
     message,
     parameters,
@@ -75,7 +81,7 @@ export const configureSecrets = async ({
       throw new Error('No accessible options. Create a Secret Group and environment in Console first.');
     }
     if (!process.stdin.isTTY || !process.stderr.isTTY) {
-      throw new Error('Non-interactive configure requires --workspace, --group and --environment.');
+      throw new Error('Without a terminal, pass --workspace, --group and --environment.');
     }
     const { select } = await import('@inquirer/prompts');
     return select(
@@ -87,10 +93,6 @@ export const configureSecrets = async ({
       { signal, output: process.stderr },
     );
   };
-  // An unreadable saved selection must not block choosing a new one.
-  const active = await readSecretConfiguration().catch(() => null);
-  const isSameApi = active?.apiUrl === client.endpoint;
-  const current = isSameApi ? active : null;
   const selectedWorkspace = await selectOption({
     message: 'Workspace',
     parameters: {},
@@ -112,15 +114,52 @@ export const configureSecrets = async ({
     selected: environment,
     preferred: isCurrentGroup ? current?.environment : undefined,
   });
+
+  return { workspace: selectedWorkspace, group: selectedGroup, environment: selectedEnvironment };
+};
+
+export const configureSecrets = async ({
+  apiUrl,
+  debug,
+  workspace,
+  group,
+  environment,
+  signal,
+}: {
+  apiUrl?: string;
+  debug?: boolean;
+  workspace?: string;
+  group?: string;
+  environment?: string;
+  signal: AbortSignal;
+}) => {
+  const client = await secretClient({ apiUrl, debug: debug === true, signal });
+
+  assertUserToken({
+    isServiceAccount: client.isServiceAccount,
+    hint: 'Pass --workspace, --group and --environment to rdc secret download or run instead.',
+  });
+
+  const directory = await realpath(process.cwd());
+  const hasProjectSelection = (await readProjectSelection(directory)) !== null;
+
+  if (hasProjectSelection) {
+    throw new Error(`${PROJECT_FILE_NAME} in this directory sets the selection. Run rdc init to change it.`);
+  }
+
+  const current = await readPreferredSelection({ endpoint: client.endpoint });
+  const chosen = await chooseSecretSelection({ client, workspace, group, environment, current, signal });
   const selection = {
-    workspace: selectedWorkspace.id,
-    group: selectedGroup.name,
-    environment: selectedEnvironment.name,
+    workspace: chosen.workspace.id,
+    group: chosen.group.name,
+    environment: chosen.environment.name,
   };
-  const workspaceLabel = `${selectedWorkspace.name} (${selectedWorkspace.id})`;
 
   await saveSecretConfiguration({ selection: { apiUrl: client.endpoint, ...selection }, signal });
 
   console.error('Saved Envault selection in your RDC configuration directory for this folder and its subfolders.');
-  console.error(`\n${formatSelectionTable({ ...selection, workspace: workspaceLabel, scope: directory })}`);
+  const workspaceLabel = `${chosen.workspace.name} (${chosen.workspace.id})`;
+  const table = formatSelectionTable({ ...selection, workspace: workspaceLabel, scope: directory });
+
+  console.error(`\n${table}`);
 };

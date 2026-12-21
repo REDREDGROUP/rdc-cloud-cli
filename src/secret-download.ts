@@ -2,8 +2,8 @@ import { parseEnv } from 'node:util';
 import { z } from 'zod';
 import { requestApproval } from './secret-approval.js';
 import { EnvaultApprovalRequiredError, secretClient } from './secret-client.js';
-import { readSecretConfiguration } from './secret-configuration.js';
 import { writeSecretFile } from './secret-file.js';
+import { readActiveSelection } from './secret-selection.js';
 
 const responseSchema = z.object({ secrets: z.record(z.string().regex(/^[A-Z_][A-Z0-9_]*$/), z.string()) });
 export const formatSecrets = ({ secrets, format }: { secrets: Record<string, string>; format: 'dotenv' | 'json' }) => {
@@ -91,11 +91,9 @@ export const fetchSecrets = async ({
   environment?: string;
   signal: AbortSignal;
 }) => {
-  const configuration = await readSecretConfiguration();
   const client = await secretClient({ apiUrl, debug: debug === true, signal });
-  if (configuration && configuration.apiUrl !== client.endpoint) {
-    throw new Error('Envault configuration belongs to another API. Run rdc secret configure.');
-  }
+  const isExplicitTarget = workspace !== undefined && group !== undefined && environment !== undefined;
+  const configuration = isExplicitTarget ? null : await readActiveSelection({ endpoint: client.endpoint, signal });
 
   const workspaceId = workspace ?? configuration?.workspace;
   if (!workspaceId || !z.uuid().safeParse(workspaceId).success) {

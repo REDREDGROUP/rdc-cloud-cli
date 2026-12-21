@@ -1,6 +1,6 @@
 {
   "name": "@redredgroup/rdc-cli",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Command-line tool for RDC Cloud and Envault secrets.",
   "homepage": "https://docs.redredgroup.com",
   "repository": {
@@ -31,6 +31,7 @@
     "commander": "14.0.3",
     "open": "11.0.4",
     "proper-lockfile": "4.1.2",
+    "yaml": "2.9.1",
     "zod": "4.6.7"
   },
   "devDependencies": {

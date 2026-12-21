@@ -51,7 +51,14 @@ export const listSecrets = async ({
 
   assertUserToken({ isServiceAccount: client.isServiceAccount, hint: null });
 
-  const target = await resolveSecretTarget({ endpoint: client.endpoint, workspace, scope, group, environment });
+  const target = await resolveSecretTarget({
+    endpoint: client.endpoint,
+    workspace,
+    scope,
+    group,
+    environment,
+    signal,
+  });
   const secrets: SecretMetadata[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < MAX_PAGES; page += 1) {

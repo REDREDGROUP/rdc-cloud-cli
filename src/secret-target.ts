@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readSecretConfiguration } from './secret-configuration.js';
+import { readActiveSelection } from './secret-selection.js';
 
 export type SecretScope = 'application' | 'shared' | 'workspace-defaults';
 
@@ -12,32 +12,32 @@ export const resolveSecretTarget = async ({
   scope,
   group,
   environment,
+  signal,
 }: {
   endpoint: string;
   workspace?: string;
   scope?: string;
   group?: string;
   environment?: string;
+  signal: AbortSignal;
 }) => {
   const parsedScope = scopeSchema.safeParse(scope ?? 'application');
   if (!parsedScope.success) {
     throw new Error('Use --scope application, shared or workspace-defaults.');
   }
 
-  const configuration = await readSecretConfiguration();
-  if (configuration && configuration.apiUrl !== endpoint) {
-    throw new Error('Envault configuration belongs to another API. Run rdc secret configure.');
-  }
-
+  const selectedScope = parsedScope.data;
+  const hasEnvironmentTarget = group !== undefined && environment !== undefined;
+  const isExplicitTarget = workspace !== undefined && (selectedScope === 'workspace-defaults' || hasEnvironmentTarget);
+  const configuration = isExplicitTarget ? null : await readActiveSelection({ endpoint, signal });
   const workspaceId = workspace ?? configuration?.workspace;
   if (!workspaceId || !z.uuid().safeParse(workspaceId).success) {
     throw new Error('Run rdc secret configure or specify --workspace <uuid>.');
   }
 
-  const selectedScope = parsedScope.data;
   if (selectedScope === 'workspace-defaults') {
-    const hasEnvironmentTarget = group !== undefined || environment !== undefined;
-    if (hasEnvironmentTarget) {
+    const hasEnvironmentOption = group !== undefined || environment !== undefined;
+    if (hasEnvironmentOption) {
       throw new Error('Workspace defaults have no group or environment. Remove --group and --environment.');
     }
 

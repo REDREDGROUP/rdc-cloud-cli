@@ -1,3 +1,4 @@
+import { isProjectFileTrusted } from './project-file-trust.js';
 import { readSecretConfiguration } from './secret-configuration.js';
 
 export const formatSelectionTable = ({
@@ -30,10 +31,25 @@ export const showSecretStatus = async ({ json }: { json: boolean }) => {
     throw new Error('No Envault selection for this directory or its parents. Run rdc secret configure.');
   }
 
-  if (json) {
-    process.stdout.write(`${JSON.stringify(configuration, null, 2)}\n`);
+  if (configuration.source === 'saved') {
+    const output = json
+      ? JSON.stringify({ ...configuration, trusted: true }, null, 2)
+      : formatSelectionTable({ ...configuration, scope: configuration.directory });
+
+    process.stdout.write(`${output}\n`);
     return;
   }
 
-  process.stdout.write(`${formatSelectionTable({ ...configuration, scope: configuration.directory })}\n`);
+  const isTrusted = await isProjectFileTrusted(configuration);
+
+  if (json) {
+    process.stdout.write(`${JSON.stringify({ ...configuration, trusted: isTrusted }, null, 2)}\n`);
+    return;
+  }
+
+  process.stdout.write(`${formatSelectionTable({ ...configuration, scope: configuration.path })}\n`);
+
+  if (!isTrusted) {
+    console.error('\nNot confirmed yet. Review the selection, then run rdc init.');
+  }
 };
