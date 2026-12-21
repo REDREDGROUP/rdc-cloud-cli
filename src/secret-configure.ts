@@ -1,7 +1,9 @@
+import { realpath } from 'node:fs/promises';
 import { z } from 'zod';
 import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
-import { saveSecretConfiguration } from './secret-configuration.js';
+import { readSecretConfiguration, saveSecretConfiguration } from './secret-configuration.js';
+import { formatSelectionTable } from './secret-status.js';
 
 const pageSchema = z.object({
   items: z.array(z.object({ id: z.uuid(), name: z.string() })),
@@ -29,15 +31,18 @@ export const configureSecrets = async ({
     hint: 'Pass --workspace, --group and --environment to rdc secret download or run instead.',
   });
 
+  const directory = await realpath(process.cwd());
   const selectOption = async ({
     message,
     parameters,
     selected,
+    preferred,
     byId = false,
   }: {
     message: string;
     parameters: Record<string, string>;
     selected?: string;
+    preferred?: string;
     byId?: boolean;
   }) => {
     const options: { id: string; name: string }[] = [];
@@ -58,8 +63,9 @@ export const configureSecrets = async ({
       }
     };
     await loadPage();
+    const findOption = (value: string) => options.find((option) => (byId ? option.id : option.name) === value);
     if (selected) {
-      const match = options.find((option) => (byId ? option.id : option.name) === selected);
+      const match = findOption(selected);
       if (!match) {
         throw new Error('Selected workspace, group or environment is unavailable.');
       }
@@ -73,32 +79,48 @@ export const configureSecrets = async ({
     }
     const { select } = await import('@inquirer/prompts');
     return select(
-      { message, choices: options.map((option) => ({ name: option.name, value: option })) },
+      {
+        message,
+        choices: options.map((option) => ({ name: option.name, value: option })),
+        default: preferred ? findOption(preferred) : undefined,
+      },
       { signal, output: process.stderr },
     );
   };
+  // An unreadable saved selection must not block choosing a new one.
+  const active = await readSecretConfiguration().catch(() => null);
+  const isSameApi = active?.apiUrl === client.endpoint;
+  const current = isSameApi ? active : null;
   const selectedWorkspace = await selectOption({
     message: 'Workspace',
     parameters: {},
     selected: workspace,
+    preferred: current?.workspace,
     byId: true,
   });
+  const isCurrentWorkspace = selectedWorkspace.id === current?.workspace;
   const selectedGroup = await selectOption({
     message: 'Secret Group (project)',
     parameters: { workspaceId: selectedWorkspace.id },
     selected: group,
+    preferred: isCurrentWorkspace ? current?.group : undefined,
   });
+  const isCurrentGroup = isCurrentWorkspace && selectedGroup.name === current?.group;
   const selectedEnvironment = await selectOption({
     message: 'Environment',
     parameters: { workspaceId: selectedWorkspace.id, collectionId: selectedGroup.id },
     selected: environment,
+    preferred: isCurrentGroup ? current?.environment : undefined,
   });
-  const config = {
-    apiUrl: client.endpoint,
+  const selection = {
     workspace: selectedWorkspace.id,
     group: selectedGroup.name,
     environment: selectedEnvironment.name,
   };
-  await saveSecretConfiguration({ selection: config, signal });
+  const workspaceLabel = `${selectedWorkspace.name} (${selectedWorkspace.id})`;
+
+  await saveSecretConfiguration({ selection: { apiUrl: client.endpoint, ...selection }, signal });
+
   console.error('Saved Envault selection in your RDC configuration directory for this folder and its subfolders.');
+  console.error(`\n${formatSelectionTable({ ...selection, workspace: workspaceLabel, scope: directory })}`);
 };
