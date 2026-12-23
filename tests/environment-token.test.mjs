@@ -211,7 +211,7 @@ test('service account tokens run secret download and runtime but no account or c
       assert.equal(result.code, 1);
       assert.match(
         result.stderr,
-        /Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc secret download/,
+        /Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc app deploy, rdc secret download/,
       );
     }
     assert.equal(requests.length, downloads);

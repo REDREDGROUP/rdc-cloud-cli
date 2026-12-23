@@ -1,0 +1,230 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+import {
+  type AppClient,
+  type ApplicationBuild,
+  type AppTarget,
+  createApplication,
+  createBuild,
+  findApplication,
+  readBuild,
+  readBuildLogs,
+  startBuild,
+} from './app-api.js';
+import { createSourceArchive } from './app-archive.js';
+import { resolveDeployTarget } from './app-target.js';
+import { uploadArchive } from './app-upload.js';
+import { requestCredentials } from './request-credentials.js';
+import { createStatusLine, formatBytes, formatProgressBar, type StatusLine } from './terminal-progress.js';
+
+const POLL_INTERVAL_MS = 2000;
+const FINISHED_STATUSES = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT']);
+// Only printable text and newlines from the build reach the terminal.
+const UNSAFE_LOG_CHARACTERS = /[^\P{Cc}\n\t]/gu;
+
+const buildErrors: Record<string, string> = {
+  BUILD_FAILED: 'The build failed. See the build output above.',
+  BUILD_SOURCE_INVALID: 'The source could not be used. Check that the directory holds the application.',
+  BUILD_TIMED_OUT: 'The build took longer than allowed and was stopped.',
+  BUILD_CANCELLED: 'The build was cancelled.',
+  BUILD_DEPLOYMENT_FAILED: 'The image was built, but its deployment could not be started.',
+  BUILD_INFRASTRUCTURE_FAILED: 'The build could not be completed. Try again shortly.',
+  BUILD_INTERRUPTED: 'The build was interrupted. Deploy again.',
+};
+
+type NewApplication = { region: string; cpuCores: number; memoryMb: number };
+
+const ensureApplication = async ({
+  client,
+  target,
+  create,
+  status,
+}: {
+  client: AppClient;
+  target: AppTarget;
+  create: NewApplication | null;
+  status: StatusLine;
+}) => {
+  const existing = await findApplication({ client, target });
+
+  if (existing) {
+    return existing;
+  }
+
+  if (create === null) {
+    throw new Error(
+      `No application "${target.app}" in this project. Create it in Console, or pass --create with --region, --cpu and --memory.`,
+    );
+  }
+
+  status.start(`Creating application ${target.app}`);
+
+  const created = await createApplication({
+    client,
+    project: target.project,
+    application: { name: target.app, ...create },
+  });
+
+  status.succeed(`Created application ${created.name}`);
+
+  return created;
+};
+
+const followBuild = async ({
+  client,
+  target,
+  buildId,
+  timeoutSeconds,
+  status,
+}: {
+  client: AppClient;
+  target: AppTarget;
+  buildId: string;
+  timeoutSeconds: number;
+  status: StatusLine;
+}): Promise<ApplicationBuild> => {
+  const deadline = Date.now() + timeoutSeconds * 1000;
+  let offset = 0;
+
+  while (true) {
+    const build = await readBuild({ client, target, buildId });
+    const logs = await readBuildLogs({ client, target, buildId, offset });
+
+    if (logs.text !== '') {
+      status.stop();
+      process.stderr.write(logs.text.replace(UNSAFE_LOG_CHARACTERS, ''));
+    }
+
+    offset = logs.nextOffset;
+
+    const isFinished = FINISHED_STATUSES.has(build.status) && logs.isComplete;
+
+    if (isFinished) {
+      status.stop();
+
+      return build;
+    }
+
+    if (Date.now() > deadline) {
+      status.stop();
+
+      throw new Error(
+        `Still building after ${timeoutSeconds} seconds. The build continues; check it in Console (build ${buildId}).`,
+      );
+    }
+
+    status.start(build.status === 'DEPLOYING' ? 'Deploying' : 'Building');
+    await sleep(POLL_INTERVAL_MS, undefined, { signal: client.signal });
+  }
+};
+
+/**
+ * Packs a directory, uploads it and starts a build that deploys the application. Progress goes to standard error;
+ * standard output carries only the result, so it can be piped.
+ */
+export const deployApplication = async ({
+  project,
+  app,
+  directory,
+  create,
+  apiUrl,
+  json,
+  debug,
+  waitTimeoutSeconds,
+  signal,
+}: {
+  project: string | undefined;
+  app: string | undefined;
+  directory: string | undefined;
+  create: NewApplication | null;
+  apiUrl: string | undefined;
+  json: boolean;
+  debug: boolean;
+  waitTimeoutSeconds: number | null;
+  signal: AbortSignal;
+}) => {
+  const resolved = await resolveDeployTarget({ project, app, directory });
+  const credentials = await requestCredentials(apiUrl);
+  const client: AppClient = { endpoint: credentials.endpoint, token: credentials.token, debug, signal };
+  const target: AppTarget = { project: resolved.project, app: resolved.app };
+  const status = createStatusLine();
+
+  process.stderr.write(`Deploying ${resolved.directory}\n  to ${target.app} in project ${target.project}\n`);
+
+  try {
+    const application = await ensureApplication({ client, target, create, status });
+
+    status.start('Packing source');
+
+    const archive = await createSourceArchive({ directory: resolved.directory, signal });
+
+    try {
+      const ignoreNote = archive.usesGitIgnore ? '' : ', without .git, node_modules and environment files';
+
+      status.succeed(`Packed ${archive.fileCount} files (${formatBytes(archive.sizeBytes)}${ignoreNote})`);
+
+      const created = await createBuild({ client, target, sizeBytes: archive.sizeBytes, sha256: archive.sha256 });
+
+      status.start(`Uploading ${formatProgressBar({ loaded: 0, total: archive.sizeBytes })}`);
+      await uploadArchive({
+        url: created.upload.url,
+        headers: created.upload.headers,
+        path: archive.path,
+        sizeBytes: archive.sizeBytes,
+        onProgress: (loaded) => {
+          status.update(`Uploading ${formatProgressBar({ loaded, total: archive.sizeBytes })}`);
+        },
+        signal,
+      });
+      status.succeed(`Uploaded ${formatBytes(archive.sizeBytes)}`);
+
+      const started = await startBuild({ client, target, buildId: created.build.id });
+
+      if (waitTimeoutSeconds === null) {
+        process.stderr.write(`Build ${started.id} started. It deploys the application when it succeeds.\n`);
+
+        if (json) {
+          process.stdout.write(`${JSON.stringify({ buildId: started.id, status: started.status })}\n`);
+        }
+
+        return;
+      }
+
+      status.start('Building');
+
+      const build = await followBuild({
+        client,
+        target,
+        buildId: started.id,
+        timeoutSeconds: waitTimeoutSeconds,
+        status,
+      });
+
+      if (build.status !== 'SUCCEEDED') {
+        const reason = build.errorCode === null ? undefined : buildErrors[build.errorCode];
+        const code = build.errorCode ?? build.status;
+
+        throw new Error(`${reason ?? 'The build did not succeed.'} (${code}, build ${build.id})`);
+      }
+
+      const deployed = (await findApplication({ client, target })) ?? application;
+
+      status.succeed('Build succeeded. The new version is starting.');
+
+      if (json) {
+        process.stdout.write(`${JSON.stringify({ buildId: build.id, status: build.status, url: deployed.url })}\n`);
+
+        return;
+      }
+
+      if (deployed.url !== null) {
+        process.stdout.write(`${deployed.url}\n`);
+      }
+    } finally {
+      await archive.remove();
+    }
+  } catch (error) {
+    status.stop();
+
+    throw error;
+  }
+};

@@ -3,7 +3,7 @@ import { readCredentials } from './config.js';
 import { environmentTokenSchema } from './credential-record.js';
 
 const SERVICE_ACCOUNT_TOKEN_UNSUPPORTED =
-  'Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc secret download and rdc secret run.';
+  'Service account tokens in RDC_TOKEN can only be used with rdc ce, rdc app deploy, rdc secret download and rdc secret run.';
 
 export const assertUserToken = ({ isServiceAccount, hint }: { isServiceAccount: boolean; hint: string | null }) => {
   if (!isServiceAccount) {

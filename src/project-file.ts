@@ -17,6 +17,19 @@ const projectFileSchema = z.object({
 });
 export type ProjectSelection = NonNullable<z.infer<typeof projectFileSchema>['secret']>;
 
+const APP_DIRECTORY_PATTERN = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\0]{1,1024}$/;
+
+const projectAppSchema = z.object({
+  app: z
+    .object({
+      project: z.uuid(),
+      name: z.string().min(1).max(100),
+      directory: z.string().regex(APP_DIRECTORY_PATTERN).optional(),
+    })
+    .optional(),
+});
+type ProjectApp = NonNullable<z.infer<typeof projectAppSchema>['app']>;
+
 const isMissingFile = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 const readProjectFile = async (path: string) => {
@@ -94,6 +107,62 @@ export const writeProjectSelection = async ({
   }
 
   document.setIn(['secret'], section);
+
+  try {
+    await writeFile(path, document.toString(), { signal });
+  } catch {
+    signal.throwIfAborted();
+
+    throw new Error(`Unable to write ${path}. Check the directory and file permissions.`);
+  }
+
+  return path;
+};
+
+export const readProjectApp = async (directory: string) => {
+  const path = join(directory, PROJECT_FILE_NAME);
+  const contents = await readProjectFile(path);
+
+  if (contents === null) {
+    return null;
+  }
+
+  const { parse } = await import('yaml');
+  let app: ProjectApp | undefined;
+  try {
+    app = projectAppSchema.parse(parse(contents) ?? {}).app;
+  } catch {
+    throw new Error(
+      `Invalid ${path}. Set app.project (UUID) and app.name; app.directory is a path inside the repository.`,
+    );
+  }
+
+  if (!app) {
+    return null;
+  }
+
+  return { path, ...app };
+};
+
+export const writeProjectApp = async ({
+  directory,
+  app,
+  signal,
+}: {
+  directory: string;
+  app: ProjectApp;
+  signal: AbortSignal;
+}) => {
+  const path = join(directory, PROJECT_FILE_NAME);
+  const contents = await readProjectFile(path);
+  const { parseDocument } = await import('yaml');
+  const document = parseDocument(contents ?? '');
+
+  if (document.errors.length > 0) {
+    throw new Error(`Invalid ${path}. Fix or remove the file, then run rdc app init again.`);
+  }
+
+  document.setIn(['app'], document.createNode(app));
 
   try {
     await writeFile(path, document.toString(), { signal });

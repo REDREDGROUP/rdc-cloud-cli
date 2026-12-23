@@ -1,6 +1,6 @@
 import { InvalidArgumentError, Option } from 'commander';
 
-const parseTimeoutSeconds = (value: string) => {
+export const parseTimeoutSeconds = (value: string) => {
   const seconds = Number(value);
   const isValidTimeout = Number.isInteger(seconds) && seconds >= 10 && seconds <= 3600;
 

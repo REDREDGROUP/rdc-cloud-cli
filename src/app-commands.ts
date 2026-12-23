@@ -1,0 +1,104 @@
+import { type Command, InvalidArgumentError, Option } from 'commander';
+import { parseTimeoutSeconds } from './wait-option.js';
+
+type AppDeployOptions = {
+  project?: string;
+  app?: string;
+  apiUrl?: string;
+  json?: boolean;
+  wait: boolean;
+  debug?: boolean;
+  timeout: number;
+  create?: boolean;
+  region?: string;
+  cpu?: number;
+  memory?: number;
+};
+
+type AppInitOptions = { project?: string; name?: string; directory?: string };
+
+const parsePositiveNumber = (value: string) => {
+  const parsed = Number(value);
+  const isValid = Number.isFinite(parsed) && parsed > 0;
+
+  if (!isValid) {
+    throw new InvalidArgumentError('Use a number greater than 0.');
+  }
+
+  return parsed;
+};
+
+const readNewApplication = (options: AppDeployOptions) => {
+  if (options.create !== true) {
+    return null;
+  }
+
+  const { region, cpu, memory } = options;
+
+  if (region === undefined || cpu === undefined || memory === undefined) {
+    throw new Error('--create needs --region, --cpu and --memory. Console lists the regions and sizes on offer.');
+  }
+
+  return { region, cpuCores: cpu, memoryMb: memory };
+};
+
+export const registerAppCommands = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
+  const app = program.command('app').description('Cloud App: deploy source code as a running application');
+  app.action(() => {
+    app.outputHelp();
+  });
+  app
+    .command('init')
+    .summary('Save the application this repository deploys to in rdc.yaml')
+    .description(
+      'Save the project, application name and directory to deploy in rdc.yaml, so rdc app deploy needs no options',
+    )
+    .option('--project <uuid>', 'Owning project UUID (not slug)')
+    .option('--name <name>', 'Application name in that project')
+    .option('--directory <path>', 'Directory to deploy (default: the current directory)')
+    .addHelpText('after', '\nrdc.yaml holds no secret values and is meant to be committed.')
+    .action(async (_options, command: Command) => {
+      const options = command.optsWithGlobals<AppInitOptions>();
+      const { initApplication } = await import('./app-init.js');
+
+      await initApplication({ project: options.project, name: options.name, directory: options.directory, signal });
+    });
+  app
+    .command('deploy')
+    .summary('Build a directory and deploy it as the application')
+    .description(
+      'Pack a directory, upload it, build it and deploy the result. Without options the target comes from rdc.yaml (see rdc app init). In a Git repository the files Git ignores are left out.',
+    )
+    .argument('[directory]', 'Directory to deploy (default: the one in rdc.yaml, or the current directory)')
+    .option('--project <uuid>', 'Owning project UUID (not slug)')
+    .option('--app <name>', 'Application UUID or exact name')
+    .option('--create', 'Create the application when the project has none with this name')
+    .option('--region <region>', 'Region for --create')
+    .option('--cpu <cores>', 'vCPU for --create', parsePositiveNumber)
+    .option('--memory <mb>', 'Memory in MB for --create', parsePositiveNumber)
+    .option('--no-wait', 'Return once the build has started instead of following it')
+    .option('--json', 'Print the result as JSON on standard output')
+    .addOption(
+      new Option('--timeout <seconds>', 'Maximum time to follow the build').default(900).argParser(parseTimeoutSeconds),
+    )
+    .addHelpText(
+      'after',
+      '\nExamples:\n  rdc app init\n  rdc app deploy\n  rdc app deploy ./apps/web --project <project-uuid> --app web\n  rdc app deploy --create --region <region> --cpu 1 --memory 512\n\nProgress is written to standard error; standard output carries the application URL or the JSON result.',
+    )
+    .action(async (directory: string | undefined, _options, command: Command) => {
+      const options = command.optsWithGlobals<AppDeployOptions>();
+      const { deployApplication } = await import('./app-deploy.js');
+
+      await deployApplication({
+        project: options.project,
+        app: options.app,
+        directory,
+        create: readNewApplication(options),
+        apiUrl: options.apiUrl,
+        json: options.json === true,
+        debug: options.debug === true,
+        waitTimeoutSeconds: options.wait ? options.timeout : null,
+        signal,
+      });
+    });
+};
