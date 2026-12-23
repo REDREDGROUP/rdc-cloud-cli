@@ -2195,6 +2195,112 @@
           "cloud-app"
         ]
       }
+    },
+    "/v1/projects/{projectId}/compute/applications/{resourceId}/source": {
+      "get": {
+        "description": "Returns the connected repository branch, its build settings and whether pushes are being built.",
+        "operationId": "getApplicationSource",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GetApplicationSourceResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the repository connected to an application",
+        "tags": [
+          "cloud-app"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/applications/{resourceId}/source/builds": {
+      "post": {
+        "description": "Builds the latest commit of the connected branch, or the given commit, and deploys the application on success. A build waits while another build of the application is active. Requires application deploy permission.",
+        "operationId": "buildApplicationSource",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BuildApplicationSourceRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationBuildDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Build and deploy a commit of the connected repository",
+        "tags": [
+          "cloud-app"
+        ]
+      }
     }
   },
   "components": {
@@ -2206,6 +2312,36 @@
       }
     },
     "schemas": {
+      "ApplicationBuildCommitDto": {
+        "type": "object",
+        "properties": {
+          "repositoryFullName": {
+            "type": "string",
+            "description": "Repository as owner/name."
+          },
+          "branch": {
+            "type": "string"
+          },
+          "sha": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "description": "Commit message, shortened to 500 characters."
+          },
+          "author": {
+            "type": "string",
+            "description": "Empty when the source provider reports no author."
+          }
+        },
+        "required": [
+          "repositoryFullName",
+          "branch",
+          "sha",
+          "message",
+          "author"
+        ]
+      },
       "ApplicationBuildDto": {
         "type": "object",
         "properties": {
@@ -2222,7 +2358,24 @@
           },
           "sourceSizeBytes": {
             "type": "number",
-            "description": "Size of the uploaded source archive in bytes."
+            "description": "Size of the uploaded source archive in bytes; 0 for repository builds."
+          },
+          "sourceType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationBuildSourceType"
+              }
+            ]
+          },
+          "commit": {
+            "nullable": true,
+            "description": "Commit of a repository build.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationBuildCommitDto"
+              }
+            ]
           },
           "image": {
             "type": "string",
@@ -2265,6 +2418,8 @@
           "id",
           "status",
           "sourceSizeBytes",
+          "sourceType",
+          "commit",
           "image",
           "imageDigest",
           "deploymentOperationId",
@@ -2333,9 +2488,17 @@
           "SERVICE_ACCOUNT"
         ]
       },
+      "ApplicationBuildSourceType": {
+        "type": "string",
+        "enum": [
+          "UPLOAD",
+          "GITHUB"
+        ]
+      },
       "ApplicationBuildStatus": {
         "type": "string",
         "enum": [
+          "PENDING",
           "WAITING_FOR_SOURCE",
           "QUEUED",
           "BUILDING",
@@ -2382,7 +2545,7 @@
             "type": "string"
           },
           "status": {
-            "description": "WAITING_FOR_DEPLOYMENT until the first deployment of source code.",
+            "description": "WAITING_FOR_DEPLOYMENT until the first deployment of source code. SLEEPING while idle sleep has stopped the application; the next request starts it.",
             "allOf": [
               {
                 "$ref": "#/components/schemas/ApplicationStatus"
@@ -2506,6 +2669,70 @@
           "memoryMb"
         ]
       },
+      "ApplicationSourceDto": {
+        "type": "object",
+        "properties": {
+          "repositoryId": {
+            "type": "number"
+          },
+          "repositoryFullName": {
+            "type": "string",
+            "description": "Repository as owner/name."
+          },
+          "branch": {
+            "type": "string",
+            "description": "Branch whose pushes are built and deployed."
+          },
+          "rootDirectory": {
+            "type": "string",
+            "description": "Directory the application is built from. Empty for the repository root."
+          },
+          "autoDeploy": {
+            "type": "boolean",
+            "description": "Whether pushes to the branch are built and deployed."
+          },
+          "watchPaths": {
+            "description": "Paths a push must change to be built. Empty builds every push.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "description": "CONNECTED builds pushes. The other values say why pushes are not built until the repository is connected again.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationSourceStatus"
+              }
+            ]
+          },
+          "connectedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "repositoryId",
+          "repositoryFullName",
+          "branch",
+          "rootDirectory",
+          "autoDeploy",
+          "watchPaths",
+          "status",
+          "connectedAt"
+        ]
+      },
+      "ApplicationSourceStatus": {
+        "type": "string",
+        "enum": [
+          "CONNECTED",
+          "INSTALLATION_REMOVED",
+          "REPOSITORY_REMOVED",
+          "REPOSITORY_DELETED",
+          "ACTOR_ACCESS_LOST"
+        ],
+        "description": "CONNECTED builds pushes. The other values say why pushes are not built until the repository is connected again."
+      },
       "ApplicationSpecOptionDto": {
         "type": "object",
         "properties": {
@@ -2543,9 +2770,10 @@
           "WAITING_FOR_DEPLOYMENT",
           "DEPLOYING",
           "RUNNING",
+          "SLEEPING",
           "FAILED"
         ],
-        "description": "WAITING_FOR_DEPLOYMENT until the first deployment of source code."
+        "description": "WAITING_FOR_DEPLOYMENT until the first deployment of source code. SLEEPING while idle sleep has stopped the application; the next request starts it."
       },
       "AuthorizeDeviceRequestDto": {
         "type": "object",
@@ -2602,6 +2830,15 @@
           "expires_in",
           "interval"
         ]
+      },
+      "BuildApplicationSourceRequestDto": {
+        "type": "object",
+        "properties": {
+          "commitSha": {
+            "type": "string",
+            "description": "Commit SHA to build. Omit for the latest commit of the connected branch."
+          }
+        }
       },
       "ConfigurationOptionDto": {
         "type": "object",
@@ -3290,6 +3527,24 @@
           "token_type",
           "expires_in",
           "scope"
+        ]
+      },
+      "GetApplicationSourceResponseDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "nullable": true,
+            "description": "Null when no repository is connected.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ApplicationSourceDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "source"
         ]
       },
       "GetCliVersionResponseDto": {
