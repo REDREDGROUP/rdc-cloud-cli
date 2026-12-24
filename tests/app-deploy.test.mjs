@@ -180,7 +180,10 @@ test('app deploy packs, uploads, builds and prints only the address', () =>
     );
     assert.match(errors(), /✓ Build succeeded\n[\s\S]*✓ Deployed\n/);
     assert.equal(output(), 'https://web.example.test\n');
-    assert.match(errors(), /Packed 3 files/);
+    assert.match(
+      errors(),
+      /Packed 3 files \(.*, without \.git and node_modules\)\n {2}Not uploaded: \.env\n {2}Environment files stay on this machine\./,
+    );
     assert.match(errors(), /Uploaded/);
     assert.match(errors(), /Detected a Node\.js application/);
     assert.doesNotMatch(`${output()}${errors()}`, new RegExp(`${token}|synthetic-signature|synthetic-secret`));
@@ -333,6 +336,9 @@ test('in a Git repository ignored files and untracked environment files stay out
     await writeFile(join(directory, 'index.js'), 'console.log(1);\n');
     await writeFile(join(directory, 'new-file.js'), 'console.log(2);\n');
     await writeFile(join(directory, 'dist', 'bundle.js'), 'built\n');
+    await mkdir(join(directory, 'config'));
+    await writeFile(join(directory, '.gitignore'), 'dist\n.env.local\n');
+    await writeFile(join(directory, 'config', '.env.local'), 'SECRET=synthetic-secret\n');
     await writeFile(join(directory, '.env'), 'SECRET=synthetic-secret\n');
     await writeFile(join(directory, '.env.production'), 'PUBLIC_URL=https://example.test\n');
     assert.equal(git('add', 'index.js', '.gitignore', '.env.production').status, 0);
@@ -344,6 +350,7 @@ test('in a Git repository ignored files and untracked environment files stay out
     await archive.remove();
 
     assert.equal(archive.usesGitIgnore, true);
+    assert.deepEqual(archive.environmentFiles, ['.env', 'config/.env.local']);
     assert.deepEqual(names.toSorted(), ['.env.production', '.gitignore', 'index.js', 'new-file.js']);
   } finally {
     await rm(directory, { recursive: true, force: true });

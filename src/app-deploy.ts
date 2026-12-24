@@ -17,6 +17,7 @@ import { waitForOperation } from './operation-wait.js';
 import { requestCredentials } from './request-credentials.js';
 import { createStatusLine, formatBytes, formatProgressBar, type StatusLine } from './terminal-progress.js';
 
+const DOCUMENTATION_URL = 'https://docs.redredgroup.com';
 const POLL_INTERVAL_MS = 2000;
 const MIN_DEPLOYMENT_WAIT_SECONDS = 30;
 const FINISHED_STATUSES = new Set(['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT']);
@@ -120,6 +121,23 @@ const followBuild = async ({
   }
 };
 
+const SHOWN_ENVIRONMENT_FILES = 5;
+
+// Environment files stay on this machine; the application gets its variables from its own settings.
+const writeEnvironmentFileNotice = ({ files }: { files: string[] }) => {
+  if (files.length === 0) {
+    return;
+  }
+
+  const shown = files.slice(0, SHOWN_ENVIRONMENT_FILES).map((file) => file.replace(UNSAFE_LOG_CHARACTERS, ''));
+  const hidden = files.length - shown.length;
+  const more = hidden > 0 ? ` and ${hidden} more` : '';
+
+  process.stderr.write(
+    `  Not uploaded: ${shown.join(', ')}${more}\n  Environment files stay on this machine. Set the variables the application needs in its settings.\n  ${DOCUMENTATION_URL}\n`,
+  );
+};
+
 const withBuildAddress = ({ message, build }: { message: string; build: ApplicationBuild }) => {
   if (build.consoleUrl === undefined) {
     return message;
@@ -215,9 +233,10 @@ export const deployApplication = async ({
     const archive = await createSourceArchive({ directory: resolved.directory, signal });
 
     try {
-      const ignoreNote = archive.usesGitIgnore ? '' : ', without .git, node_modules and environment files';
+      const ignoreNote = archive.usesGitIgnore ? '' : ', without .git and node_modules';
 
       status.succeed(`Packed ${archive.fileCount} files (${formatBytes(archive.sizeBytes)}${ignoreNote})`);
+      writeEnvironmentFileNotice({ files: archive.environmentFiles });
 
       const created = await createBuild({ client, target, sizeBytes: archive.sizeBytes, sha256: archive.sha256 });
 

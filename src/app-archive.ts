@@ -42,9 +42,18 @@ const listGitFiles = async ({ directory, signal }: { directory: string; signal: 
   try {
     const tracked = await runGitList({ directory, scope: ['--cached'], signal });
     const untracked = await runGitList({ directory, scope: ['--others', '--exclude-standard'], signal });
+    // Ignored directories are listed as one entry, so this stays small next to a dependency folder.
+    const ignored = await runGitList({
+      directory,
+      scope: ['--others', '--ignored', '--exclude-standard', '--directory'],
+      signal,
+    });
+    const trackedFiles = new Set(tracked);
+    const isLeftOut = (file: string) => !file.endsWith('/') && isSecretFile(basename(file)) && !trackedFiles.has(file);
     const safeUntracked = untracked.filter((file) => !isSecretFile(basename(file)));
+    const environmentFiles = [...untracked, ...ignored].filter(isLeftOut);
 
-    return [...new Set([...tracked, ...safeUntracked])];
+    return { files: [...new Set([...tracked, ...safeUntracked])], environmentFiles: [...new Set(environmentFiles)] };
   } catch {
     signal.throwIfAborted();
 
@@ -54,6 +63,7 @@ const listGitFiles = async ({ directory, signal }: { directory: string; signal: 
 
 const walkFiles = async ({ directory }: { directory: string }) => {
   const files: string[] = [];
+  const environmentFiles: string[] = [];
   const pending = [''];
 
   while (pending.length > 0) {
@@ -61,13 +71,16 @@ const walkFiles = async ({ directory }: { directory: string }) => {
     const entries = await readdir(join(directory, relative), { withFileTypes: true });
 
     for (const entry of entries) {
-      const isSkipped = SKIPPED_NAMES.has(entry.name) || isSecretFile(entry.name);
+      const path = relative === '' ? entry.name : `${relative}/${entry.name}`;
 
-      if (isSkipped) {
+      if (isSecretFile(entry.name)) {
+        environmentFiles.push(path);
         continue;
       }
 
-      const path = relative === '' ? entry.name : `${relative}/${entry.name}`;
+      if (SKIPPED_NAMES.has(entry.name)) {
+        continue;
+      }
 
       if (entry.isDirectory()) {
         pending.push(path);
@@ -81,16 +94,16 @@ const walkFiles = async ({ directory }: { directory: string }) => {
     }
   }
 
-  return files;
+  return { files, environmentFiles };
 };
 
 const listFiles = async ({ directory, signal }: { directory: string; signal: AbortSignal }) => {
   const tracked = await listGitFiles({ directory, signal });
-  const candidates = tracked ?? (await walkFiles({ directory }));
+  const listed = tracked ?? (await walkFiles({ directory }));
   const files: string[] = [];
 
   // Git lists files deleted from disk but not yet committed; those cannot be packed.
-  for (const file of candidates) {
+  for (const file of listed.files) {
     const entry = await lstat(join(directory, file)).catch(() => null);
 
     if (entry !== null && !entry.isDirectory()) {
@@ -102,7 +115,11 @@ const listFiles = async ({ directory, signal }: { directory: string; signal: Abo
     throw new Error(`Too many files to deploy (over ${MAX_FILES}). Deploy a smaller directory.`);
   }
 
-  return { files: files.toSorted(), usesGitIgnore: tracked !== null };
+  return {
+    files: files.toSorted(),
+    environmentFiles: listed.environmentFiles.toSorted(),
+    usesGitIgnore: tracked !== null,
+  };
 };
 
 const hashFile = async (path: string) => {
@@ -121,7 +138,7 @@ export const createSourceArchive = async ({ directory, signal }: { directory: st
     throw new Error(`${directory} is not a directory.`);
   }
 
-  const { files, usesGitIgnore } = await listFiles({ directory, signal });
+  const { files, environmentFiles, usesGitIgnore } = await listFiles({ directory, signal });
 
   if (files.length === 0) {
     throw new Error(`No files to deploy in ${directory}.`);
@@ -147,7 +164,7 @@ export const createSourceArchive = async ({ directory, signal }: { directory: st
 
     const sha256 = await hashFile(path);
 
-    return { path, sizeBytes: size, sha256, fileCount: files.length, usesGitIgnore, remove };
+    return { path, sizeBytes: size, sha256, fileCount: files.length, environmentFiles, usesGitIgnore, remove };
   } catch (error) {
     await remove();
 
