@@ -244,7 +244,8 @@ test('app deploy works with a server that sends no build address and ignores an 
 
     state.builds = [{ ...build('FAILED', 'BUILD_FAILED'), consoleUrl: 'https://console.example.test/\u001b[31mx' }];
     await assert.rejects(deploy(), (error) => {
-      assert.doesNotMatch(error.message, /Build: |\u001b/);
+      assert.doesNotMatch(error.message, /Build: /);
+      assert.ok(!error.message.includes('\u001b'));
       return true;
     });
     assert.equal(output(), '');
