@@ -13,10 +13,16 @@ const applicationSchema = z.object({
   url: z.string().nullable(),
 });
 
+// Server text reaches the terminal, so the address must be a plain HTTPS URL.
+const CONSOLE_URL_PATTERN = /^https:\/\/[\x21-\x7e]{1,2000}$/;
+
 const buildSchema = z.object({
   id: z.uuid(),
   status: z.string().min(1),
   errorCode: z.string().nullable(),
+  deploymentOperationId: z.uuid().nullable().optional(),
+  // Absent on servers that predate it.
+  consoleUrl: z.string().regex(CONSOLE_URL_PATTERN).optional().catch(undefined),
 });
 export type ApplicationBuild = z.infer<typeof buildSchema>;
 

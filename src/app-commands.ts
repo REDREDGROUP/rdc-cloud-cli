@@ -67,7 +67,7 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
     .command('deploy')
     .summary('Build a directory and deploy it as the application')
     .description(
-      'Pack a directory, upload it, build it and deploy the result. Without options the target comes from rdc.yaml (see rdc app init). In a Git repository the files Git ignores are left out.',
+      'Pack a directory, upload it, build it and deploy the result, then wait until the new version is running. Without options the target comes from rdc.yaml (see rdc app init). In a Git repository the files Git ignores are left out.',
     )
     .argument('[directory]', 'Directory to deploy (default: the one in rdc.yaml, or the current directory)')
     .option('--project <uuid>', 'Owning project UUID (not slug)')
@@ -76,10 +76,12 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
     .option('--region <region>', 'Region for --create')
     .option('--cpu <cores>', 'vCPU for --create', parsePositiveNumber)
     .option('--memory <mb>', 'Memory in MB for --create', parsePositiveNumber)
-    .option('--no-wait', 'Return once the build has started instead of following it')
+    .option('--no-wait', 'Return once the build has started instead of following it to the end')
     .option('--json', 'Print the result as JSON on standard output')
     .addOption(
-      new Option('--timeout <seconds>', 'Maximum time to follow the build').default(900).argParser(parseTimeoutSeconds),
+      new Option('--timeout <seconds>', 'Maximum time to follow the build and its deployment')
+        .default(900)
+        .argParser(parseTimeoutSeconds),
     )
     .addHelpText(
       'after',

@@ -18,7 +18,15 @@ const applicationId = '11111111-1111-4111-8111-111111111111';
 const buildId = '33333333-3333-4333-8333-333333333333';
 const token = `rdc_${'x'.repeat(43)}`;
 const application = { id: applicationId, name: 'web', status: 'RUNNING', url: 'https://web.example.test' };
-const build = (status, errorCode = null) => ({ id: buildId, status, errorCode });
+const operationId = '44444444-4444-4444-8444-444444444444';
+const consoleUrl = `https://console.example.test/cloud-build/builds/${buildId}?project=my-project`;
+const build = (status, errorCode = null) => ({
+  id: buildId,
+  status,
+  errorCode,
+  deploymentOperationId: status === 'SUCCEEDED' ? operationId : null,
+  consoleUrl,
+});
 
 const fixture = async (run) => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'rdc-app-deploy-')));
@@ -55,6 +63,7 @@ const fixture = async (run) => {
     created: { status: 201, body: application },
     builds: [build('SUCCEEDED')],
     logs: [{ text: '==> Building\nDetected a Node.js application\n', nextOffset: 40, isComplete: true }],
+    operation: { id: operationId, status: 'SUCCEEDED' },
   };
   process.env.RDC_TOKEN = token;
   process.stdout.write = (chunk, ...rest) => {
@@ -81,6 +90,9 @@ const fixture = async (run) => {
         build: build('WAITING_FOR_SOURCE'),
         upload: { url: uploadUrl, headers: { 'x-checksum': 'a' } },
       });
+    }
+    if (path.includes('/operations/')) {
+      return json(200, state.operation);
     }
     if (path.endsWith('/start')) {
       return json(200, build('QUEUED'));
@@ -155,16 +167,18 @@ test('app deploy packs, uploads, builds and prints only the address', () =>
       'server.js',
     ]);
     assert.deepEqual(
-      requests.map((request) => `${request.method} ${request.path.split('/compute/')[1]}`),
+      requests.map((request) => `${request.method} ${request.path.split(`/v1/projects/${project}/`)[1]}`),
       [
-        'GET applications/web',
-        'POST applications/web/builds',
-        `POST applications/web/builds/${buildId}/start`,
-        `GET applications/web/builds/${buildId}`,
-        `GET applications/web/builds/${buildId}/logs`,
-        'GET applications/web',
+        'GET compute/applications/web',
+        'POST compute/applications/web/builds',
+        `POST compute/applications/web/builds/${buildId}/start`,
+        `GET compute/applications/web/builds/${buildId}`,
+        `GET compute/applications/web/builds/${buildId}/logs`,
+        `GET operations/${operationId}`,
+        'GET compute/applications/web',
       ],
     );
+    assert.match(errors(), /✓ Build succeeded\n[\s\S]*✓ Deployed\n/);
     assert.equal(output(), 'https://web.example.test\n');
     assert.match(errors(), /Packed 3 files/);
     assert.match(errors(), /Uploaded/);
@@ -183,7 +197,12 @@ test('app deploy follows a running build and strips control characters from its 
 
     await deploy({ json: true });
 
-    assert.deepEqual(JSON.parse(output()), { buildId, status: 'SUCCEEDED', url: 'https://web.example.test' });
+    assert.deepEqual(JSON.parse(output()), {
+      buildId,
+      status: 'SUCCEEDED',
+      url: 'https://web.example.test',
+      consoleUrl,
+    });
     assert.match(errors(), /step one\n\[31mred\nstep two\n/);
   }));
 
@@ -191,7 +210,43 @@ test('app deploy reports a failed build with its code and exits with an error', 
   fixture(async ({ state, deploy, output }) => {
     state.builds = [build('FAILED', 'BUILD_FAILED')];
 
-    await assert.rejects(deploy(), /The build failed\. See the build output above\. \(BUILD_FAILED, build /);
+    await assert.rejects(deploy(), (error) => {
+      assert.match(error.message, /The build failed\. See the build output above\. \(BUILD_FAILED, build /);
+      assert.ok(error.message.endsWith(`\n  Build: ${consoleUrl}`));
+      return true;
+    });
+    assert.equal(output(), '');
+  }));
+
+test('app deploy fails when the build succeeds but the deployment does not', () =>
+  fixture(async ({ state, deploy, output, errors }) => {
+    state.operation = { id: operationId, status: 'FAILED' };
+
+    await assert.rejects(deploy(), (error) => {
+      assert.match(error.message, /the deployment did not succeed[\s\S]*\(FAILED, operation /);
+      assert.ok(error.message.endsWith(`\n  Build: ${consoleUrl}`));
+      return true;
+    });
+    assert.equal(output(), '');
+    assert.match(errors(), /✓ Build succeeded/);
+    assert.doesNotMatch(errors(), /✓ Deployed/);
+  }));
+
+test('app deploy works with a server that sends no build address and ignores an unsafe one', () =>
+  fixture(async ({ state, deploy, output }) => {
+    const { consoleUrl: _omitted, ...withoutAddress } = build('FAILED', 'BUILD_FAILED');
+
+    state.builds = [withoutAddress];
+    await assert.rejects(deploy(), (error) => {
+      assert.doesNotMatch(error.message, /Build: /);
+      return true;
+    });
+
+    state.builds = [{ ...build('FAILED', 'BUILD_FAILED'), consoleUrl: 'https://console.example.test/\u001b[31mx' }];
+    await assert.rejects(deploy(), (error) => {
+      assert.doesNotMatch(error.message, /Build: |\u001b/);
+      return true;
+    });
     assert.equal(output(), '');
   }));
 
@@ -215,7 +270,7 @@ test('app deploy --no-wait returns after starting the build', () =>
   fixture(async ({ requests, deploy, output }) => {
     await deploy({ waitTimeoutSeconds: null, json: true });
 
-    assert.deepEqual(JSON.parse(output()), { buildId, status: 'QUEUED' });
+    assert.deepEqual(JSON.parse(output()), { buildId, status: 'QUEUED', consoleUrl });
     assert.ok(!requests.some((request) => request.path.endsWith('/logs')));
   }));
 
