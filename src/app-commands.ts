@@ -15,7 +15,7 @@ type AppDeployOptions = {
   memory?: number;
 };
 
-type AppInitOptions = { project?: string; name?: string; directory?: string };
+type AppInitOptions = { project?: string; name?: string; directory?: string; apiUrl?: string; debug?: boolean };
 
 const parsePositiveNumber = (value: string) => {
   const parsed = Number(value);
@@ -51,7 +51,7 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
     .command('init')
     .summary('Save the application this repository deploys to in rdc.yaml')
     .description(
-      'Save the project, application name and directory to deploy in rdc.yaml, so rdc app deploy needs no options',
+      'Choose the project and application from your account and save them with the directory to deploy in rdc.yaml, so rdc app deploy needs no options. With --project and --name nothing is asked and no sign-in is needed.',
     )
     .option('--project <uuid>', 'Owning project UUID (not slug)')
     .option('--name <name>', 'Application name in that project')
@@ -61,7 +61,15 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
       const options = command.optsWithGlobals<AppInitOptions>();
       const { initApplication } = await import('./app-init.js');
 
-      await initApplication({ project: options.project, name: options.name, directory: options.directory, signal });
+      await initApplication({
+        project: options.project,
+        name: options.name,
+        directory: options.directory,
+        apiUrl: options.apiUrl,
+        debug: options.debug === true,
+        prompt: null,
+        signal,
+      });
     });
   app
     .command('deploy')

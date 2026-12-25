@@ -107,6 +107,101 @@ const parse = async <T>({ response, schema, label }: { response: Response; schem
   return parsed.data;
 };
 
+const LIST_PAGE_SIZE = 100;
+const MAX_LIST_PAGES = 10;
+
+const workspacePageSchema = z.object({
+  items: z.array(z.object({ id: z.uuid(), name: z.string() })),
+  nextOffset: z.number().int().nullable(),
+});
+const projectPageSchema = z.object({
+  items: z.array(z.object({ id: z.uuid(), name: z.string(), slug: z.string() })),
+  nextOffset: z.number().int().nullable(),
+});
+const applicationPageSchema = z.object({ items: z.array(applicationSchema), total: z.number().int() });
+
+export type ScopeOption = { id: string; name: string };
+export type ProjectOption = ScopeOption & { slug: string };
+
+const listScopePages = async <T extends ScopeOption>({
+  client,
+  path,
+  schema,
+  label,
+}: {
+  client: AppClient;
+  path: string;
+  schema: z.ZodType<{ items: T[]; nextOffset: number | null }>;
+  label: string;
+}) => {
+  const items: T[] = [];
+  let offset = 0;
+
+  for (let page = 0; page < MAX_LIST_PAGES; page += 1) {
+    const query = new URLSearchParams({ limit: String(LIST_PAGE_SIZE), offset: String(offset) });
+    const response = await send({ client, method: 'GET', path: `${path}?${query}`, body: undefined, label });
+
+    // A service that predates these lists answers 404; the caller falls back to typed input.
+    if (response.status === 404 && page === 0) {
+      return null;
+    }
+
+    if (response.status !== 200) {
+      throw await failure({ response, label });
+    }
+
+    const parsed = await parse({ response, schema, label });
+
+    items.push(...parsed.items);
+
+    if (parsed.nextOffset === null) {
+      return items;
+    }
+
+    offset = parsed.nextOffset;
+  }
+
+  return items;
+};
+
+/** Null when the service does not offer the list yet. */
+export const listWorkspaces = ({ client }: { client: AppClient }) =>
+  listScopePages({ client, path: '/v1/workspaces', schema: workspacePageSchema, label: 'Listing workspaces' });
+
+/** Null when the service does not offer the list yet. */
+export const listProjects = ({ client, workspace }: { client: AppClient; workspace: string }) =>
+  listScopePages<ProjectOption>({
+    client,
+    path: `/v1/workspaces/${workspace}/projects`,
+    schema: projectPageSchema,
+    label: 'Listing projects',
+  });
+
+export const listApplications = async ({ client, project }: { client: AppClient; project: string }) => {
+  const label = 'Listing applications';
+  const names: string[] = [];
+
+  for (let page = 0; page < MAX_LIST_PAGES; page += 1) {
+    const query = new URLSearchParams({ limit: String(LIST_PAGE_SIZE), offset: String(page * LIST_PAGE_SIZE) });
+    const path = `/v1/projects/${project}/compute/applications?${query}`;
+    const response = await send({ client, method: 'GET', path, body: undefined, label });
+
+    if (response.status !== 200) {
+      throw await failure({ response, label });
+    }
+
+    const parsed = await parse({ response, schema: applicationPageSchema, label });
+
+    names.push(...parsed.items.map((item) => item.name));
+
+    if (names.length >= parsed.total || parsed.items.length === 0) {
+      return names;
+    }
+  }
+
+  return names;
+};
+
 /** Null when the project has no application with this name or UUID. */
 export const findApplication = async ({ client, target }: { client: AppClient; target: AppTarget }) => {
   const label = 'Reading the application';
