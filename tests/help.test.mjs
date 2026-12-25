@@ -24,13 +24,15 @@ test('root and nested help succeed without accessing credential storage', () => 
   assert.equal(run(['--version']).status, 0);
   assert.match(
     run([]).stdout,
-    /Usage: rdc <group> <command>[\s\S]*Setup:[\s\S]*init[\s\S]*Account:[\s\S]*login[\s\S]*Compute:[\s\S]*ce[\s\S]*Data:[\s\S]*rdb[\s\S]*mdb[\s\S]*Secrets:[\s\S]*secret[\s\S]*CLI:[\s\S]*help \[command\]/,
+    /Usage: rdc <group> <command>[\s\S]*Setup:[\s\S]*init[\s\S]*Account:[\s\S]*login[\s\S]*Compute:[\s\S]*ce[\s\S]*app[\s\S]*Data:[\s\S]*rdb[\s\S]*mdb[\s\S]*Secrets:[\s\S]*secret[\s\S]*CLI:[\s\S]*help \[command\]/,
   );
   assert.match(
     run(['secret']).stdout,
     /Setup:[\s\S]*configure[\s\S]*status[\s\S]*Read:[\s\S]*list[\s\S]*history[\s\S]*Change:[\s\S]*set[\s\S]*Use:[\s\S]*download[\s\S]*run /,
   );
   assert.match(run(['help', 'ce']).stdout, /Usage: rdc ce/);
+  assert.match(run(['app']).stdout, /Usage: rdc app[\s\S]*init[\s\S]*deploy/);
+  assert.match(run(['app', 'deploy', '--help']).stdout, /--no-wait[\s\S]*--timeout <seconds>[\s\S]*rdc app init/);
   assert.match(run(['secret', 'download', '--help']).stdout, /--format <format>/);
   assert.doesNotMatch(run(['secret', 'configure', '--help']).stdout, /--output/);
 });
