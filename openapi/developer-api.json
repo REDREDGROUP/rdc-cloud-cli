@@ -1182,6 +1182,136 @@
         ]
       }
     },
+    "/v1/workspaces": {
+      "get": {
+        "operationId": "listWorkspaces",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive name filter.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListWorkspacesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the workspaces you belong to",
+        "tags": [
+          "scopes"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects": {
+      "get": {
+        "description": "Other operations take the project UUID, not the project ID shown in Console addresses.",
+        "operationId": "listWorkspaceProjects",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive name filter.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListProjectsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the projects you may read in a workspace",
+        "tags": [
+          "scopes"
+        ]
+      }
+    },
     "/v1/projects/{projectId}/provisioning/relational-databases/options": {
       "get": {
         "operationId": "listRelationalDatabaseOptions",
@@ -2377,6 +2507,11 @@
               }
             ]
           },
+          "consoleUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Console page of this build, with its steps and output."
+          },
           "image": {
             "type": "string",
             "description": "Image reference in the project's registry."
@@ -2420,6 +2555,7 @@
           "sourceSizeBytes",
           "sourceType",
           "commit",
+          "consoleUrl",
           "image",
           "imageDigest",
           "deploymentOperationId",
@@ -3693,6 +3829,46 @@
           "nextCursor"
         ]
       },
+      "ListProjectsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummaryDto"
+            }
+          },
+          "nextOffset": {
+            "type": "number",
+            "nullable": true,
+            "description": "Offset of the next page; null on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ]
+      },
+      "ListWorkspacesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceSummaryDto"
+            }
+          },
+          "nextOffset": {
+            "type": "number",
+            "nullable": true,
+            "description": "Offset of the next page; null on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ]
+      },
       "LogoutResponseDto": {
         "type": "object",
         "properties": {
@@ -3873,6 +4049,33 @@
           "name",
           "tokenId",
           "expiresAt"
+        ]
+      },
+      "ProjectSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project UUID, used by other operations."
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "Project ID shown in Console addresses."
+          },
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "workspaceId"
         ]
       },
       "ProvisioningOptionsResponseDto": {
@@ -4155,6 +4358,22 @@
         },
         "required": [
           "idleTimeoutMinutes"
+        ]
+      },
+      "WorkspaceSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       }
     }
