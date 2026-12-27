@@ -9,8 +9,9 @@ import test from 'node:test';
 import { list } from 'tar';
 import { createSourceArchive } from '../dist/app-archive.js';
 import { deployApplication } from '../dist/app-deploy.js';
+import { resolveDeployTargets } from '../dist/app-target.js';
 import { uploadArchive } from '../dist/app-upload.js';
-import { readProjectApp, writeProjectApp } from '../dist/project-file.js';
+import { readProjectApps, writeProjectApp } from '../dist/project-file.js';
 import { formatProgressBar } from '../dist/terminal-progress.js';
 
 const project = '22222222-2222-4222-8222-222222222222';
@@ -111,6 +112,7 @@ const fixture = async (run) => {
       project,
       app: 'web',
       directory: source,
+      all: false,
       create: null,
       apiUrl: undefined,
       json: false,
@@ -145,7 +147,7 @@ const listArchive = async ({ body, directory }) => {
   return names.toSorted();
 };
 
-test('app deploy packs, uploads, builds and prints only the address', () =>
+test('ca deploy packs, uploads, builds and prints only the address', () =>
   fixture(async ({ requests, uploads, uploadUrl, deploy, source, output, errors }) => {
     await deploy();
 
@@ -190,7 +192,7 @@ test('app deploy packs, uploads, builds and prints only the address', () =>
     assert.ok(!errors().includes(uploadUrl));
   }));
 
-test('app deploy follows a running build and strips control characters from its log', () =>
+test('ca deploy follows a running build and strips control characters from its log', () =>
   fixture(async ({ state, deploy, output, errors }) => {
     state.builds = [build('BUILDING'), build('SUCCEEDED')];
     state.logs = [
@@ -201,6 +203,7 @@ test('app deploy follows a running build and strips control characters from its 
     await deploy({ json: true });
 
     assert.deepEqual(JSON.parse(output()), {
+      app: 'web',
       buildId,
       status: 'SUCCEEDED',
       url: 'https://web.example.test',
@@ -209,7 +212,7 @@ test('app deploy follows a running build and strips control characters from its 
     assert.match(errors(), /step one\n\[31mred\nstep two\n/);
   }));
 
-test('app deploy reports a failed build with its code and exits with an error', () =>
+test('ca deploy reports a failed build with its code and exits with an error', () =>
   fixture(async ({ state, deploy, output }) => {
     state.builds = [build('FAILED', 'BUILD_FAILED')];
 
@@ -221,7 +224,7 @@ test('app deploy reports a failed build with its code and exits with an error', 
     assert.equal(output(), '');
   }));
 
-test('app deploy fails when the build succeeds but the deployment does not', () =>
+test('ca deploy fails when the build succeeds but the deployment does not', () =>
   fixture(async ({ state, deploy, output, errors }) => {
     state.operation = { id: operationId, status: 'FAILED' };
 
@@ -235,7 +238,7 @@ test('app deploy fails when the build succeeds but the deployment does not', () 
     assert.doesNotMatch(errors(), /✓ Deployed/);
   }));
 
-test('app deploy works with a server that sends no build address and ignores an unsafe one', () =>
+test('ca deploy works with a server that sends no build address and ignores an unsafe one', () =>
   fixture(async ({ state, deploy, output }) => {
     const { consoleUrl: _omitted, ...withoutAddress } = build('FAILED', 'BUILD_FAILED');
 
@@ -254,7 +257,7 @@ test('app deploy works with a server that sends no build address and ignores an 
     assert.equal(output(), '');
   }));
 
-test('app deploy creates a missing application only with --create', () =>
+test('ca deploy creates a missing application only with --create', () =>
   fixture(async ({ state, requests, uploads, deploy }) => {
     state.application = { status: 404, body: { message: 'APPLICATION_NOT_FOUND' } };
 
@@ -270,17 +273,17 @@ test('app deploy creates a missing application only with --create', () =>
     assert.equal(uploads.length, 1);
   }));
 
-test('app deploy --no-wait returns after starting the build', () =>
+test('ca deploy --no-wait returns after starting the build', () =>
   fixture(async ({ requests, deploy, output }) => {
     await deploy({ waitTimeoutSeconds: null, json: true });
 
-    assert.deepEqual(JSON.parse(output()), { buildId, status: 'QUEUED', consoleUrl });
+    assert.deepEqual(JSON.parse(output()), { app: 'web', buildId, status: 'QUEUED', consoleUrl });
     assert.ok(!requests.some((request) => request.path.endsWith('/logs')));
   }));
 
-test('app deploy needs a target and a project UUID before any request', () =>
+test('ca deploy needs a target and a project UUID before any request', () =>
   fixture(async ({ requests, deploy }) => {
-    await assert.rejects(deploy({ project: undefined, app: undefined }), /run rdc app init/);
+    await assert.rejects(deploy({ project: undefined, app: undefined }), /run rdc ca init/);
     await assert.rejects(deploy({ project: 'my-project' }), /not a project slug/);
     assert.equal(requests.length, 0);
   }));
@@ -310,15 +313,16 @@ test('rdc.yaml keeps its other sections when the app section is written and reje
     const contents = await readFile(join(directory, 'rdc.yaml'), 'utf8');
 
     assert.match(contents, /# shared\nsecret:\n {2}workspace: 1\n/);
-    assert.deepEqual(await readProjectApp(directory), {
+    assert.deepEqual(await readProjectApps(directory), {
       path: join(directory, 'rdc.yaml'),
-      project,
-      name: 'web',
-      directory: 'apps/web',
+      apps: [{ name: 'web', project, directory: 'apps/web' }],
     });
 
-    await writeFile(join(directory, 'rdc.yaml'), `app:\n  project: ${project}\n  name: web\n  directory: ../outside\n`);
-    await assert.rejects(readProjectApp(directory), /Invalid .*rdc\.yaml/);
+    await writeFile(
+      join(directory, 'rdc.yaml'),
+      `cloud_app:\n  web:\n    project: ${project}\n    directory: ../outside\n`,
+    );
+    await assert.rejects(readProjectApps(directory), /Invalid .*rdc\.yaml/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
@@ -357,7 +361,7 @@ test('in a Git repository ignored files and untracked environment files stay out
   }
 });
 
-test('app init saves the target from options and app deploy reads it from a subdirectory', async () => {
+test('ca init saves the target from options and ca deploy reads it from a subdirectory', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'rdc-app-init-')));
   const main = resolve('dist/main.js');
   const run = (args, cwd) => spawnSync(process.execPath, [main, ...args], { cwd, encoding: 'utf8' });
@@ -365,23 +369,76 @@ test('app init saves the target from options and app deploy reads it from a subd
   try {
     await mkdir(join(root, 'apps', 'web', 'src'), { recursive: true });
 
-    const saved = run(['app', 'init', '--project', project, '--name', 'web', '--directory', 'apps/web'], root);
-    const missing = run(['app', 'init'], root);
-    const outside = run(['app', 'init', '--project', project, '--name', 'web', '--directory', '..'], root);
+    const saved = run(['ca', 'init', '--project', project, '--name', 'web', '--directory', 'apps/web'], root);
+    const missing = run(['ca', 'init'], root);
+    const outside = run(['ca', 'init', '--project', project, '--name', 'web', '--directory', '..'], root);
 
     assert.equal(saved.status, 0, saved.stderr);
     assert.equal(
       await readFile(join(root, 'rdc.yaml'), 'utf8'),
-      `app:\n  project: ${project}\n  name: web\n  directory: apps/web\n`,
+      `cloud_app:\n  web:\n    project: ${project}\n    directory: apps/web\n`,
     );
     assert.notEqual(missing.status, 0);
     assert.match(missing.stderr, /Without a terminal, pass --project, --name/);
     assert.notEqual(outside.status, 0);
     assert.match(outside.stderr, /must be inside/);
 
-    const target = await readProjectApp(root);
+    const target = await readProjectApps(root);
 
-    assert.deepEqual(target, { path: join(root, 'rdc.yaml'), project, name: 'web', directory: 'apps/web' });
+    assert.deepEqual(target, {
+      path: join(root, 'rdc.yaml'),
+      apps: [{ name: 'web', project, directory: 'apps/web' }],
+    });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+const inDirectory = async (directory, run) => {
+  const previous = process.cwd();
+
+  process.chdir(directory);
+
+  try {
+    return await run();
+  } finally {
+    process.chdir(previous);
+  }
+};
+
+test('rdc.yaml with several applications deploys the one --app names, or all of them with --all', async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'rdc-app-many-')));
+  const resolveTargets = (overrides = {}) =>
+    resolveDeployTargets({
+      project: undefined,
+      app: undefined,
+      directory: undefined,
+      all: false,
+      choose: null,
+      ...overrides,
+    });
+
+  try {
+    await writeFile(
+      join(root, 'rdc.yaml'),
+      `cloud_app:\n  web:\n    project: ${project}\n    directory: apps/web\n  api:\n    project: ${project}\n`,
+    );
+    await mkdir(join(root, 'apps', 'web'), { recursive: true });
+
+    await inDirectory(join(root, 'apps', 'web'), async () => {
+      const web = { project, app: 'web', directory: join(root, 'apps', 'web') };
+      const api = { project, app: 'api', directory: root };
+
+      assert.deepEqual(await resolveTargets({ app: 'web' }), [web]);
+      assert.deepEqual(await resolveTargets({ app: 'api' }), [api]);
+      assert.deepEqual(await resolveTargets({ all: true }), [web, api]);
+      assert.deepEqual(await resolveTargets({ choose: async (names) => names[1] }), [api]);
+      assert.deepEqual(await resolveTargets({ app: 'worker' }), [
+        { project, app: 'worker', directory: join(root, 'apps', 'web') },
+      ]);
+      await assert.rejects(resolveTargets(), /lists several applications \(web, api\)\. Pass --app <name> or --all/);
+      await assert.rejects(resolveTargets({ all: true, app: 'web' }), /--all deploys every application/);
+    });
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -2,7 +2,7 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { AppClient } from './app-api.js';
 import { chooseApplication, chooseProject, type InitPrompt } from './app-init-target.js';
-import { findProjectApp } from './app-target.js';
+import { findProjectApps } from './app-target.js';
 import { PROJECT_FILE_NAME, writeProjectApp } from './project-file.js';
 import { assertProjectUuid } from './project-option.js';
 
@@ -56,7 +56,7 @@ const resolveTarget = async ({
 }: {
   project: string | undefined;
   name: string | undefined;
-  saved: { project: string; name: string } | null;
+  saved: { project: string | undefined; name: string | undefined };
   apiUrl: string | undefined;
   debug: boolean;
   prompt: InitPrompt | null;
@@ -72,7 +72,7 @@ const resolveTarget = async ({
 
   const answers = prompt ?? createTerminalPrompt({ signal });
   const client = await createClient({ apiUrl, debug, signal });
-  const chosenProject = project ?? (await chooseProject({ client, saved: saved?.project, prompt: answers }));
+  const chosenProject = project ?? (await chooseProject({ client, saved: saved.project, prompt: answers }));
 
   assertProjectUuid({ project: chosenProject });
 
@@ -83,14 +83,14 @@ const resolveTarget = async ({
   const application = await chooseApplication({
     client,
     project: chosenProject,
-    saved: saved?.name,
+    saved: saved.name,
     prompt: answers,
   });
 
   return { project: chosenProject, name: application.name, isNew: !application.exists };
 };
 
-/** Saves which application this repository deploys to, and from which directory, in rdc.yaml. */
+/** Saves an application this repository deploys to, and from which directory, in rdc.yaml. */
 export const initApplication = async ({
   project,
   name,
@@ -109,9 +109,12 @@ export const initApplication = async ({
   prompt: InitPrompt | null;
   signal: AbortSignal;
 }) => {
-  const existing = await findProjectApp();
-  const root = existing?.root ?? (await realpath(process.cwd()));
-  const target = await resolveTarget({ project, name, saved: existing, apiUrl, debug, prompt, signal });
+  const file = await findProjectApps();
+  const root = file?.root ?? (await realpath(process.cwd()));
+  const [firstApp] = file?.apps ?? [];
+  const named = file?.apps.find((app) => app.name === name);
+  const saved = { project: named?.project ?? firstApp?.project, name: named?.name ?? firstApp?.name };
+  const target = await resolveTarget({ project, name, saved, apiUrl, debug, prompt, signal });
   const chosenProject = target.project;
   const chosenName = target.name;
 
@@ -121,7 +124,8 @@ export const initApplication = async ({
     throw new Error('Specify an application name of 1-100 characters.');
   }
 
-  // With no option the directory already saved stays; otherwise the current directory is the one to deploy.
+  // With no option the directory already saved for this application stays; otherwise the current directory is used.
+  const existing = file?.apps.find((app) => app.name === chosenName);
   const workingDirectory = await realpath(process.cwd());
   const requested =
     directory === undefined
@@ -148,13 +152,13 @@ export const initApplication = async ({
     signal,
   });
 
-  console.error(`Saved the application to ${path}. Commit it so rdc app deploy works anywhere in this repository.`);
+  console.error(`Saved the application to ${path}. Commit it so rdc ca deploy works anywhere in this repository.`);
   console.error(`\n  project    ${chosenProject}\n  name       ${chosenName}\n  directory  ${savedDirectory ?? '.'}`);
   console.error(`\n${PROJECT_FILE_NAME} holds no secret values.`);
 
   if (target.isNew) {
     console.error(
-      `\n${chosenName} does not exist yet. Create it with: rdc app deploy --create --region <region> --cpu <cores> --memory <mb>`,
+      `\n${chosenName} does not exist yet. Create it with: rdc ca deploy --app ${chosenName} --create --region <region> --cpu <cores> --memory <mb>`,
     );
   }
 };

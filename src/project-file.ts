@@ -19,16 +19,16 @@ export type ProjectSelection = NonNullable<z.infer<typeof projectFileSchema>['se
 
 const APP_DIRECTORY_PATTERN = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\0]{1,1024}$/;
 
-const projectAppSchema = z.object({
-  app: z
-    .object({
-      project: z.uuid(),
-      name: z.string().min(1).max(100),
-      directory: z.string().regex(APP_DIRECTORY_PATTERN).optional(),
-    })
-    .optional(),
+const projectAppEntrySchema = z.object({
+  project: z.uuid(),
+  directory: z.string().regex(APP_DIRECTORY_PATTERN).optional(),
 });
-type ProjectApp = NonNullable<z.infer<typeof projectAppSchema>['app']>;
+const projectAppNameSchema = z.string().min(1).max(100);
+
+const projectAppsSchema = z.object({
+  cloud_app: z.record(projectAppNameSchema, projectAppEntrySchema).optional(),
+});
+export type ProjectApp = z.infer<typeof projectAppEntrySchema> & { name: string };
 
 const isMissingFile = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
@@ -119,7 +119,7 @@ export const writeProjectSelection = async ({
   return path;
 };
 
-export const readProjectApp = async (directory: string) => {
+export const readProjectApps = async (directory: string) => {
   const path = join(directory, PROJECT_FILE_NAME);
   const contents = await readProjectFile(path);
 
@@ -128,20 +128,22 @@ export const readProjectApp = async (directory: string) => {
   }
 
   const { parse } = await import('yaml');
-  let app: ProjectApp | undefined;
+  let file: z.infer<typeof projectAppsSchema>;
   try {
-    app = projectAppSchema.parse(parse(contents) ?? {}).app;
+    file = projectAppsSchema.parse(parse(contents) ?? {});
   } catch {
     throw new Error(
-      `Invalid ${path}. Set app.project (UUID) and app.name; app.directory is a path inside the repository.`,
+      `Invalid ${path}. Under cloud_app, name each application and set its project (UUID); directory is a path inside the repository.`,
     );
   }
 
-  if (!app) {
+  const apps = Object.entries(file.cloud_app ?? {}).map(([name, entry]): ProjectApp => ({ name, ...entry }));
+
+  if (apps.length === 0) {
     return null;
   }
 
-  return { path, ...app };
+  return { path, apps };
 };
 
 export const writeProjectApp = async ({
@@ -159,10 +161,12 @@ export const writeProjectApp = async ({
   const document = parseDocument(contents ?? '');
 
   if (document.errors.length > 0) {
-    throw new Error(`Invalid ${path}. Fix or remove the file, then run rdc app init again.`);
+    throw new Error(`Invalid ${path}. Fix or remove the file, then run rdc ca init again.`);
   }
 
-  document.setIn(['app'], document.createNode(app));
+  const { name, ...entry } = app;
+
+  document.setIn(['cloud_app', name], document.createNode(entry));
 
   try {
     await writeFile(path, document.toString(), { signal });

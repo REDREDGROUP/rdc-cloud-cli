@@ -11,7 +11,7 @@ import {
   startBuild,
 } from './app-api.js';
 import { createSourceArchive } from './app-archive.js';
-import { resolveDeployTarget } from './app-target.js';
+import { resolveDeployTargets } from './app-target.js';
 import { uploadArchive } from './app-upload.js';
 import { waitForOperation } from './operation-wait.js';
 import { requestCredentials } from './request-credentials.js';
@@ -192,34 +192,38 @@ const followDeployment = async ({
   }
 };
 
-/**
- * Packs a directory, uploads it and starts a build that deploys the application. Progress goes to standard error;
- * standard output carries only the result, so it can be piped.
- */
-export const deployApplication = async ({
-  project,
-  app,
-  directory,
+const chooseInTerminal = ({ signal }: { signal: AbortSignal }) => {
+  const isInteractive = process.stdin.isTTY === true && process.stderr.isTTY === true;
+
+  if (!isInteractive) {
+    return null;
+  }
+
+  return async (names: string[]) => {
+    const { select } = await import('@inquirer/prompts');
+
+    return select(
+      { message: 'Application to deploy', choices: names.map((name) => ({ name, value: name })) },
+      { signal, output: process.stderr },
+    );
+  };
+};
+
+const deployTarget = async ({
+  client,
+  resolved,
   create,
-  apiUrl,
   json,
-  debug,
   waitTimeoutSeconds,
   signal,
 }: {
-  project: string | undefined;
-  app: string | undefined;
-  directory: string | undefined;
+  client: AppClient;
+  resolved: AppTarget & { directory: string };
   create: NewApplication | null;
-  apiUrl: string | undefined;
   json: boolean;
-  debug: boolean;
   waitTimeoutSeconds: number | null;
   signal: AbortSignal;
 }) => {
-  const resolved = await resolveDeployTarget({ project, app, directory });
-  const credentials = await requestCredentials(apiUrl);
-  const client: AppClient = { endpoint: credentials.endpoint, token: credentials.token, debug, signal };
   const target: AppTarget = { project: resolved.project, app: resolved.app };
   const status = createStatusLine();
 
@@ -261,7 +265,12 @@ export const deployApplication = async ({
         );
 
         if (json) {
-          const result = { buildId: started.id, status: started.status, consoleUrl: started.consoleUrl ?? null };
+          const result = {
+            app: target.app,
+            buildId: started.id,
+            status: started.status,
+            consoleUrl: started.consoleUrl ?? null,
+          };
 
           process.stdout.write(`${JSON.stringify(result)}\n`);
         }
@@ -302,6 +311,7 @@ export const deployApplication = async ({
 
       if (json) {
         const result = {
+          app: target.app,
           buildId: build.id,
           status: build.status,
           url: deployed.url,
@@ -323,5 +333,42 @@ export const deployApplication = async ({
     status.stop();
 
     throw error;
+  }
+};
+
+/**
+ * Packs a directory, uploads it and starts a build that deploys the application. Progress goes to standard error;
+ * standard output carries only the result, so it can be piped. With `all`, every application in rdc.yaml is
+ * deployed in turn and the first failure stops the rest.
+ */
+export const deployApplication = async ({
+  project,
+  app,
+  directory,
+  all,
+  create,
+  apiUrl,
+  json,
+  debug,
+  waitTimeoutSeconds,
+  signal,
+}: {
+  project: string | undefined;
+  app: string | undefined;
+  directory: string | undefined;
+  all: boolean;
+  create: NewApplication | null;
+  apiUrl: string | undefined;
+  json: boolean;
+  debug: boolean;
+  waitTimeoutSeconds: number | null;
+  signal: AbortSignal;
+}) => {
+  const targets = await resolveDeployTargets({ project, app, directory, all, choose: chooseInTerminal({ signal }) });
+  const credentials = await requestCredentials(apiUrl);
+  const client: AppClient = { endpoint: credentials.endpoint, token: credentials.token, debug, signal };
+
+  for (const resolved of targets) {
+    await deployTarget({ client, resolved, create, json, waitTimeoutSeconds, signal });
   }
 };

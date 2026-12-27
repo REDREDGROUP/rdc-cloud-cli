@@ -4,6 +4,7 @@ import { parseTimeoutSeconds } from './wait-option.js';
 type AppDeployOptions = {
   project?: string;
   app?: string;
+  all?: boolean;
   apiUrl?: string;
   json?: boolean;
   wait: boolean;
@@ -33,6 +34,10 @@ const readNewApplication = (options: AppDeployOptions) => {
     return null;
   }
 
+  if (options.all === true) {
+    throw new Error('--create makes one application. Use it with --app, not with --all.');
+  }
+
   const { region, cpu, memory } = options;
 
   if (region === undefined || cpu === undefined || memory === undefined) {
@@ -43,15 +48,15 @@ const readNewApplication = (options: AppDeployOptions) => {
 };
 
 export const registerAppCommands = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
-  const app = program.command('app').description('Cloud App: deploy source code as a running application');
+  const app = program.command('ca').description('Cloud App: deploy source code as a running application');
   app.action(() => {
     app.outputHelp();
   });
   app
     .command('init')
-    .summary('Save the application this repository deploys to in rdc.yaml')
+    .summary('Save an application this repository deploys to in rdc.yaml')
     .description(
-      'Choose the project and application from your account and save them with the directory to deploy in rdc.yaml, so rdc app deploy needs no options. With --project and --name nothing is asked and no sign-in is needed.',
+      'Choose the project and application from your account and save them with the directory to deploy in rdc.yaml, so rdc ca deploy needs no options. Run it once for each application the repository holds. With --project and --name nothing is asked and no sign-in is needed.',
     )
     .option('--project <uuid>', 'Owning project UUID (not slug)')
     .option('--name <name>', 'Application name in that project')
@@ -75,11 +80,12 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
     .command('deploy')
     .summary('Build a directory and deploy it as the application')
     .description(
-      'Pack a directory, upload it, build it and deploy the result, then wait until the new version is running. Without options the target comes from rdc.yaml (see rdc app init). In a Git repository the files Git ignores are left out.',
+      'Pack a directory, upload it, build it and deploy the result, then wait until the new version is running. Without options the target comes from rdc.yaml (see rdc ca init). When rdc.yaml lists several applications, --app picks one by name and --all deploys each in turn. In a Git repository the files Git ignores are left out.',
     )
     .argument('[directory]', 'Directory to deploy (default: the one in rdc.yaml, or the current directory)')
     .option('--project <uuid>', 'Owning project UUID (not slug)')
-    .option('--app <name>', 'Application UUID or exact name')
+    .option('--app <name>', 'Application listed in rdc.yaml, or any application UUID or exact name')
+    .option('--all', 'Deploy every application listed in rdc.yaml, one after another')
     .option('--create', 'Create the application when the project has none with this name')
     .option('--region <region>', 'Region for --create')
     .option('--cpu <cores>', 'vCPU for --create', parsePositiveNumber)
@@ -93,7 +99,7 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
     )
     .addHelpText(
       'after',
-      '\nExamples:\n  rdc app init\n  rdc app deploy\n  rdc app deploy ./apps/web --project <project-uuid> --app web\n  rdc app deploy --create --region <region> --cpu 1 --memory 512\n\nProgress is written to standard error; standard output carries the application URL or the JSON result.',
+      '\nExamples:\n  rdc ca init\n  rdc ca deploy\n  rdc ca deploy --app web\n  rdc ca deploy --all\n  rdc ca deploy ./apps/web --project <project-uuid> --app web\n  rdc ca deploy --create --region <region> --cpu 1 --memory 512\n\nProgress is written to standard error; standard output carries the application URL or the JSON result, one line for each application.',
     )
     .action(async (directory: string | undefined, _options, command: Command) => {
       const options = command.optsWithGlobals<AppDeployOptions>();
@@ -103,6 +109,7 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
         project: options.project,
         app: options.app,
         directory,
+        all: options.all === true,
         create: readNewApplication(options),
         apiUrl: options.apiUrl,
         json: options.json === true,

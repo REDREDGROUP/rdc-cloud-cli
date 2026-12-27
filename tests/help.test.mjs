@@ -31,8 +31,8 @@ test('root and nested help succeed without accessing credential storage', () => 
     /Setup:[\s\S]*configure[\s\S]*status[\s\S]*Read:[\s\S]*list[\s\S]*history[\s\S]*Change:[\s\S]*set[\s\S]*Use:[\s\S]*download[\s\S]*run /,
   );
   assert.match(run(['help', 'ce']).stdout, /Usage: rdc ce/);
-  assert.match(run(['app']).stdout, /Usage: rdc app[\s\S]*init[\s\S]*deploy/);
-  assert.match(run(['app', 'deploy', '--help']).stdout, /--no-wait[\s\S]*--timeout <seconds>[\s\S]*rdc app init/);
+  assert.match(run(['ca']).stdout, /Usage: rdc ca[\s\S]*init[\s\S]*deploy/);
+  assert.match(run(['ca', 'deploy', '--help']).stdout, /--no-wait[\s\S]*--timeout <seconds>[\s\S]*rdc ca init/);
   assert.match(run(['secret', 'download', '--help']).stdout, /--format <format>/);
   assert.doesNotMatch(run(['secret', 'configure', '--help']).stdout, /--output/);
 });

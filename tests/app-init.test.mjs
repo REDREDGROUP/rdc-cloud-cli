@@ -185,7 +185,7 @@ test('every page of a long application list is offered', async () => {
   });
 });
 
-test('app init saves the chosen project and application and says how to create a new one', async () => {
+test('ca init saves the chosen project and application and says how to create a new one', async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'rdc-app-init-choice-')));
   const cwd = process.cwd();
   const previous = process.env.RDC_TOKEN;
@@ -216,8 +216,8 @@ test('app init saves the chosen project and application and says how to create a
       });
     });
 
-    assert.equal(await readFile(join(root, 'rdc.yaml'), 'utf8'), `app:\n  project: ${shop.id}\n  name: api\n`);
-    assert.match(errors, /api does not exist yet\. Create it with: rdc app deploy --create/);
+    assert.equal(await readFile(join(root, 'rdc.yaml'), 'utf8'), `cloud_app:\n  api:\n    project: ${shop.id}\n`);
+    assert.match(errors, /api does not exist yet\. Create it with: rdc ca deploy --app api --create/);
     assert.equal(errors.includes(token), false);
   } finally {
     process.stderr.write = errorWrite;
