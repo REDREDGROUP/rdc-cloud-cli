@@ -17,6 +17,19 @@ const projectFileSchema = z.object({
 });
 export type ProjectSelection = NonNullable<z.infer<typeof projectFileSchema>['secret']>;
 
+const APP_DIRECTORY_PATTERN = /^(?!\/)(?!.*(?:^|\/)\.\.(?:\/|$))[^\\\0]{1,1024}$/;
+
+const projectAppEntrySchema = z.object({
+  project: z.uuid(),
+  directory: z.string().regex(APP_DIRECTORY_PATTERN).optional(),
+});
+const projectAppNameSchema = z.string().min(1).max(100);
+
+const projectAppsSchema = z.object({
+  cloud_app: z.record(projectAppNameSchema, projectAppEntrySchema).optional(),
+});
+export type ProjectApp = z.infer<typeof projectAppEntrySchema> & { name: string };
+
 const isMissingFile = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ENOENT';
 
 const readProjectFile = async (path: string) => {
@@ -94,6 +107,66 @@ export const writeProjectSelection = async ({
   }
 
   document.setIn(['secret'], section);
+
+  try {
+    await writeFile(path, document.toString(), { signal });
+  } catch {
+    signal.throwIfAborted();
+
+    throw new Error(`Unable to write ${path}. Check the directory and file permissions.`);
+  }
+
+  return path;
+};
+
+export const readProjectApps = async (directory: string) => {
+  const path = join(directory, PROJECT_FILE_NAME);
+  const contents = await readProjectFile(path);
+
+  if (contents === null) {
+    return null;
+  }
+
+  const { parse } = await import('yaml');
+  let file: z.infer<typeof projectAppsSchema>;
+  try {
+    file = projectAppsSchema.parse(parse(contents) ?? {});
+  } catch {
+    throw new Error(
+      `Invalid ${path}. Under cloud_app, name each application and set its project (UUID); directory is a path inside the repository.`,
+    );
+  }
+
+  const apps = Object.entries(file.cloud_app ?? {}).map(([name, entry]): ProjectApp => ({ name, ...entry }));
+
+  if (apps.length === 0) {
+    return null;
+  }
+
+  return { path, apps };
+};
+
+export const writeProjectApp = async ({
+  directory,
+  app,
+  signal,
+}: {
+  directory: string;
+  app: ProjectApp;
+  signal: AbortSignal;
+}) => {
+  const path = join(directory, PROJECT_FILE_NAME);
+  const contents = await readProjectFile(path);
+  const { parseDocument } = await import('yaml');
+  const document = parseDocument(contents ?? '');
+
+  if (document.errors.length > 0) {
+    throw new Error(`Invalid ${path}. Fix or remove the file, then run rdc ca init again.`);
+  }
+
+  const { name, ...entry } = app;
+
+  document.setIn(['cloud_app', name], document.createNode(entry));
 
   try {
     await writeFile(path, document.toString(), { signal });
