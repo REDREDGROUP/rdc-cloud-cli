@@ -81,10 +81,7 @@ const chooseListedApp = async ({
   return app;
 };
 
-/**
- * Options win over rdc.yaml. --app picks a listed application by name, or names one the file does not list.
- * A directory argument is taken from where the command runs.
- */
+/** Options win over rdc.yaml; --app may name an application the file does not list. */
 export const resolveDeployTargets = async ({
   project,
   app,

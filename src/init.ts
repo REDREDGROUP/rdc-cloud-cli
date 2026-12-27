@@ -1,4 +1,5 @@
 import { realpath } from 'node:fs/promises';
+import { isInteractiveTerminal } from './interactive-terminal.js';
 import { writeProjectSelection } from './project-file.js';
 import { trustProjectFile } from './project-file-trust.js';
 import { assertUserToken } from './request-credentials.js';
@@ -24,9 +25,7 @@ const shouldKeepSelection = async ({
     return true;
   }
 
-  const isInteractive = process.stdin.isTTY === true && process.stderr.isTTY === true;
-
-  if (!isInteractive) {
+  if (!isInteractiveTerminal()) {
     throw new Error('Without a terminal, pass --yes to use this selection.');
   }
 

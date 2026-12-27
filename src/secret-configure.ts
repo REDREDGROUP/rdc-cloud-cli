@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises';
 import { z } from 'zod';
+import { isInteractiveTerminal } from './interactive-terminal.js';
 import { PROJECT_FILE_NAME, readProjectSelection } from './project-file.js';
 import { assertUserToken } from './request-credentials.js';
 import { secretClient } from './secret-client.js';
@@ -80,7 +81,7 @@ export const chooseSecretSelection = async ({
     if (!options.length) {
       throw new Error('No accessible options. Create a Secret Group and environment in Console first.');
     }
-    if (!process.stdin.isTTY || !process.stderr.isTTY) {
+    if (!isInteractiveTerminal()) {
       throw new Error('Without a terminal, pass --workspace, --group and --environment.');
     }
     const { select } = await import('@inquirer/prompts');

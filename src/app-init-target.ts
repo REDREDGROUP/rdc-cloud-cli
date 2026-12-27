@@ -8,6 +8,19 @@ export type InitPrompt = {
   input: (input: { message: string; initial: string | undefined }) => Promise<string>;
 };
 
+export const createTerminalPrompt = ({ signal }: { signal: AbortSignal }): InitPrompt => ({
+  select: async ({ message, choices, initial }) => {
+    const { select } = await import('@inquirer/prompts');
+
+    return select({ message, choices, default: initial }, { signal, output: process.stderr });
+  },
+  input: async ({ message, initial }) => {
+    const { input } = await import('@inquirer/prompts');
+
+    return input({ message, default: initial, required: true }, { signal, output: process.stderr });
+  },
+});
+
 const NEW_APPLICATION = Symbol('new application');
 
 export const chooseProject = async ({

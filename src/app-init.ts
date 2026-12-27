@@ -1,8 +1,9 @@
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 import type { AppClient } from './app-api.js';
-import { chooseApplication, chooseProject, type InitPrompt } from './app-init-target.js';
+import { chooseApplication, chooseProject, createTerminalPrompt, type InitPrompt } from './app-init-target.js';
 import { findProjectApps } from './app-target.js';
+import { isInteractiveTerminal } from './interactive-terminal.js';
 import { PROJECT_FILE_NAME, writeProjectApp } from './project-file.js';
 import { assertProjectUuid } from './project-option.js';
 
@@ -24,25 +25,10 @@ const createClient = async ({
 };
 
 const requireTerminal = () => {
-  const isInteractive = process.stdin.isTTY === true && process.stderr.isTTY === true;
-
-  if (!isInteractive) {
+  if (!isInteractiveTerminal()) {
     throw new Error('Without a terminal, pass --project, --name and optionally --directory.');
   }
 };
-
-const createTerminalPrompt = ({ signal }: { signal: AbortSignal }): InitPrompt => ({
-  select: async ({ message, choices, initial }) => {
-    const { select } = await import('@inquirer/prompts');
-
-    return select({ message, choices, default: initial }, { signal, output: process.stderr });
-  },
-  input: async ({ message, initial }) => {
-    const { input } = await import('@inquirer/prompts');
-
-    return input({ message, default: initial, required: true }, { signal, output: process.stderr });
-  },
-});
 
 // Options answer without the network; anything missing is chosen from the account's own lists.
 const resolveTarget = async ({

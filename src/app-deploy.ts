@@ -11,8 +11,10 @@ import {
   startBuild,
 } from './app-api.js';
 import { createSourceArchive } from './app-archive.js';
+import { createTerminalPrompt } from './app-init-target.js';
 import { resolveDeployTargets } from './app-target.js';
 import { uploadArchive } from './app-upload.js';
+import { isInteractiveTerminal } from './interactive-terminal.js';
 import { waitForOperation } from './operation-wait.js';
 import { requestCredentials } from './request-credentials.js';
 import { createStatusLine, formatBytes, formatProgressBar, type StatusLine } from './terminal-progress.js';
@@ -193,20 +195,18 @@ const followDeployment = async ({
 };
 
 const chooseInTerminal = ({ signal }: { signal: AbortSignal }) => {
-  const isInteractive = process.stdin.isTTY === true && process.stderr.isTTY === true;
-
-  if (!isInteractive) {
+  if (!isInteractiveTerminal()) {
     return null;
   }
 
-  return async (names: string[]) => {
-    const { select } = await import('@inquirer/prompts');
+  const prompt = createTerminalPrompt({ signal });
 
-    return select(
-      { message: 'Application to deploy', choices: names.map((name) => ({ name, value: name })) },
-      { signal, output: process.stderr },
-    );
-  };
+  return (names: string[]) =>
+    prompt.select({
+      message: 'Application to deploy',
+      choices: names.map((name) => ({ name, value: name })),
+      initial: undefined,
+    });
 };
 
 const deployTarget = async ({
@@ -336,11 +336,7 @@ const deployTarget = async ({
   }
 };
 
-/**
- * Packs a directory, uploads it and starts a build that deploys the application. Progress goes to standard error;
- * standard output carries only the result, so it can be piped. With `all`, every application in rdc.yaml is
- * deployed in turn and the first failure stops the rest.
- */
+/** Progress goes to standard error and only the result to standard output; with `all` the first failure stops the rest. */
 export const deployApplication = async ({
   project,
   app,
