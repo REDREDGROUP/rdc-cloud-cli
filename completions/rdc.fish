@@ -1,4 +1,4 @@
-complete -c rdc -f -a 'init login whoami logout ce redeploy start stop restart ca deploy rdb mdb options create secret secrets envault configure status list set delete restore history rollback download run update completion version help'
+complete -c rdc -f -a 'init login whoami logout ce redeploy start stop restart domain add remove verify ca deploy rdb mdb options create secret secrets envault configure status list set delete restore history rollback download run update completion version help'
 complete -c rdc -l workspace -r
 complete -c rdc -l group -r
 complete -c rdc -l environment -r

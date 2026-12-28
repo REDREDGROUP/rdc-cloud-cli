@@ -48,7 +48,7 @@ export const sendAuthorizedRequest = ({
   endpoint: string;
   token: string;
   path: string;
-  method: 'GET' | 'POST' | 'PUT';
+  method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body: unknown;
   headers: Record<string, string>;
   timeoutMs: number;
