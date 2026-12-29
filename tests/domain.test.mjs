@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
-import { addDomain, listDomains, removeDomain, verifyDomain } from '../dist/domain-action.js';
+import {
+  addDomain,
+  disableDomain,
+  enableDomain,
+  listDomains,
+  removeDomain,
+  setDomainPort,
+  setPrimaryDomain,
+  verifyDomain,
+} from '../dist/domain-action.js';
 
 const resourceId = '11111111-1111-4111-8111-111111111111';
 const project = '22222222-2222-4222-8222-222222222222';
@@ -61,8 +70,11 @@ test('domain list prints a table, and only known fields as JSON', () =>
   fixture(async ({ state, requests, output }) => {
     state.body = { items: [{ ...domain, internal: 'must-not-leak' }] };
     await listDomains(scope);
-    assert.match(output(), /HOSTNAME\s+TYPE\s+STATUS\s+CONNECTION\s+CNAME TARGET/);
-    assert.match(output(), /shop\.example\.com\s+CUSTOM\s+PENDING\s+WAITING_DNS\s+web\.platform\.example\.test/);
+    assert.match(output(), /HOSTNAME\s+TYPE\s+STATUS\s+PORT\s+PRIMARY\s+CONNECTION\s+CNAME TARGET/);
+    assert.match(
+      output(),
+      /shop\.example\.com\s+CUSTOM\s+PENDING\s+3000\s+-\s+WAITING_DNS\s+web\.platform\.example\.test/,
+    );
     assert.ok(requests[0].url.endsWith(`/v1/projects/${project}/compute/containers/${resourceId}/domains`));
     assert.equal(requests[0].options.method, 'GET');
     assert.equal(requests[0].options.headers.Authorization, `Bearer ${token}`);
@@ -74,6 +86,71 @@ test('domain list prints a table, and only known fields as JSON', () =>
       assert.deepEqual(JSON.parse(output()), { items: [domain] });
     }),
   ));
+
+test('domain list marks the primary custom domain', () =>
+  fixture(async ({ state, output }) => {
+    state.body = { items: [{ ...domain, status: 'ACTIVE', isPrimary: true }] };
+    await listDomains(scope);
+    assert.match(output(), /shop\.example\.com\s+CUSTOM\s+ACTIVE\s+3000\s+yes\s+WAITING_DNS/);
+  }));
+
+test('domain set-port sends one PATCH with the port', () =>
+  fixture(async ({ state, requests, output }) => {
+    state.body = { ...domain, targetPort: 8080 };
+    await setDomainPort({ ...scope, hostname: 'shop.example.com', port: 8080 });
+    assert.equal(requests.length, 1);
+    assert.equal(requests[0].options.method, 'PATCH');
+    assert.ok(requests[0].url.endsWith(`/containers/${resourceId}/domains/shop.example.com`));
+    assert.deepEqual(JSON.parse(requests[0].options.body), { port: 8080 });
+    assert.match(output(), /shop\.example\.com now routes to port 8080\./);
+  }));
+
+test('domain disable needs --yes without a terminal; enable and disable post to their own paths', () =>
+  fixture(async ({ state, requests, output }) => {
+    state.body = {
+      ...domain,
+      hostname: 'web.platform.example.test',
+      type: 'DEFAULT',
+      status: 'DISABLED',
+      cnameTarget: null,
+      readiness: null,
+    };
+    await assert.rejects(disableDomain({ ...scope, hostname: 'web.platform.example.test', yes: false }), /--yes/);
+    assert.equal(requests.length, 0);
+    await disableDomain({ ...scope, hostname: 'web.platform.example.test', yes: true });
+    await enableDomain({ ...scope, hostname: 'web.platform.example.test' });
+    assert.deepEqual(
+      requests.map((request) => [request.options.method, new URL(request.url).pathname.split('/domains/')[1]]),
+      [
+        ['POST', 'web.platform.example.test/disable'],
+        ['POST', 'web.platform.example.test/enable'],
+      ],
+    );
+    assert.equal(requests[0].options.body, undefined);
+    assert.match(output(), /Platform address turned off: web\.platform\.example\.test/);
+    assert.match(output(), /rdc ce domain enable/);
+  }));
+
+test('domain set-primary posts to promote for both products and explains a refusal', () =>
+  fixture(async ({ state, requests, output }) => {
+    state.body = { ...domain, status: 'ACTIVE', isPrimary: true };
+    await setPrimaryDomain({ ...scope, hostname: 'shop.example.com' });
+    await setPrimaryDomain({ ...scope, product: 'ca', resourceId: 'web', hostname: 'shop.example.com' });
+    assert.ok(requests[0].url.endsWith(`/containers/${resourceId}/domains/shop.example.com/promote`));
+    assert.ok(requests[1].url.endsWith('/applications/web/domains/shop.example.com/promote'));
+    assert.match(output(), /Primary custom domain: shop\.example\.com/);
+    state.status = 400;
+    state.body = { message: 'DOMAIN_PRIMARY_UNSUPPORTED' };
+    await assert.rejects(
+      setPrimaryDomain({ ...scope, hostname: 'shop.example.com' }),
+      /connected custom domain[\s\S]*\(DOMAIN_PRIMARY_UNSUPPORTED\)/,
+    );
+    state.body = { message: 'DOMAIN_AVAILABILITY_DEFAULT_ONLY' };
+    await assert.rejects(
+      disableDomain({ ...scope, hostname: 'shop.example.com', yes: true }),
+      /Only the platform address[\s\S]*\(DOMAIN_AVAILABILITY_DEFAULT_ONLY\)/,
+    );
+  }));
 
 test('domain add sends the port for a container and none for an application', () =>
   fixture(async ({ state, requests, output }) => {
@@ -148,8 +225,12 @@ test('domain help lists the commands under both product groups', () => {
 
   assert.match(
     run(['ce', 'domain', '--help']).stdout,
-    /Usage: rdc ce domain[\s\S]*list[\s\S]*add[\s\S]*remove[\s\S]*verify/,
+    /Usage: rdc ce domain[\s\S]*list[\s\S]*add[\s\S]*remove[\s\S]*verify[\s\S]*set-primary[\s\S]*set-port[\s\S]*enable[\s\S]*disable/,
   );
+  assert.match(run(['ce', 'domain', 'set-port', '--help']).stdout, /<resource> <hostname>[\s\S]*--port <port>/);
+  assert.match(run(['ce', 'domain', 'disable', '--help']).stdout, /--yes/);
+  assert.match(run(['ca', 'domain', '--help']).stdout, /set-primary/);
+  assert.doesNotMatch(run(['ca', 'domain', '--help']).stdout, /set-port|enable|disable/);
   assert.match(run(['ce', 'domain', 'add', '--help']).stdout, /<resource> <hostname>[\s\S]*--port <port>/);
   assert.doesNotMatch(run(['ca', 'domain', 'add', '--help']).stdout, /--port/);
   assert.match(run(['ca', 'domain', 'remove', '--help']).stdout, /<application> <hostname>[\s\S]*--yes/);
