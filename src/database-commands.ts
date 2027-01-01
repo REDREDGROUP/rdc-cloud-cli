@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { registerDatabaseAccessCommands } from './database-access-commands.js';
 import { waitTimeoutOption } from './wait-option.js';
 
 type DatabaseCommandOptions = {
@@ -15,8 +16,8 @@ type DatabaseCommandOptions = {
 };
 
 const databaseDescriptions = {
-  rdb: 'Relational Database (PostgreSQL): options, create',
-  mdb: 'Memory Database (Redis): options, create',
+  rdb: 'Relational Database (PostgreSQL): options, create, allow, revoke',
+  mdb: 'Memory Database (Redis): options, create, allow, revoke',
 };
 
 export const registerDatabaseCommands = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
@@ -72,5 +73,6 @@ export const registerDatabaseCommands = ({ program, signal }: { program: Command
           signal,
         });
       });
+    registerDatabaseAccessCommands({ parent: database, kind, signal });
   }
 };

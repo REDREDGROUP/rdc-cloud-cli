@@ -3,6 +3,7 @@ import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance } from '
 import { confirmOrThrow } from './confirmation.js';
 import { assertProjectUuid } from './project-option.js';
 import { assertUserToken, requestCredentials } from './request-credentials.js';
+import { assertResourceArgument } from './resource-argument.js';
 
 export type DomainProduct = 'ce' | 'ca';
 
@@ -66,13 +67,10 @@ const assertTarget = ({
   resourceId: string;
   project: string;
 }) => {
-  const isDotSegment = resourceId === '.' || resourceId === '..';
-  const isValidResource = resourceId.length <= 100 && /\S/.test(resourceId) && !isDotSegment;
-
-  if (!isValidResource) {
-    throw new Error(`Specify the ${resourceLabels[product]} UUID or name (1-100 characters).`);
-  }
-
+  assertResourceArgument({
+    value: resourceId,
+    error: `Specify the ${resourceLabels[product]} UUID or name (1-100 characters).`,
+  });
   assertProjectUuid({ project });
 };
 
