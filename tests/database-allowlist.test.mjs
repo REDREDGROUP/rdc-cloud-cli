@@ -102,6 +102,18 @@ test('removing sends the exact address', () =>
     assert.match(output.stdout, /^Removed "office" \(203\.0\.113\.10\) from the IP allowlist of orders-db\./);
   }));
 
+test('a range that allows every address is explained', () =>
+  fixture(
+    { token: userToken, status: 400, body: { message: 'IP_ALLOWLIST_RANGE_UNRESTRICTED' } },
+    async ({ output }) => {
+      await assert.rejects(
+        addAllowlistEntry({ ...createScope({}), name: 'all', address: '0.0.0.0/0' }),
+        /allows every address, so nothing was saved/,
+      );
+      assert.equal(output.stdout, '');
+    },
+  ));
+
 for (const [code, message] of [
   ['IP_ALLOWLIST_LAST_ENTRY', /last entry.*every address could connect/],
   ['IP_ALLOWLIST_DISABLED', /allowlist is off/],

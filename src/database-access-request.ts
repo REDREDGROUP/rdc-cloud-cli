@@ -33,6 +33,8 @@ const knownErrors: Record<string, string> = {
   IP_ALLOWLIST_ENTRY_LIMIT_REACHED:
     'The IP allowlist has the maximum number of entries. Remove one, or allow the address for a limited time with --expire.',
   IP_ALLOWLIST_ENTRY_NOT_FOUND: 'No saved entry has exactly this address. List the entries with the allowlist command.',
+  IP_ALLOWLIST_RANGE_UNRESTRICTED:
+    'This range allows every address, so nothing was saved. Use the address or range that needs access.',
   IP_ALLOWLIST_LAST_ENTRY:
     'This is the last entry. Without it every address could connect. Change the allowlist under Firewall Policy in Console.',
 };
