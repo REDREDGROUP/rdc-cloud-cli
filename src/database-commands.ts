@@ -16,8 +16,8 @@ type DatabaseCommandOptions = {
 };
 
 const databaseDescriptions = {
-  rdb: 'Relational Database (PostgreSQL): options, create, allow, revoke',
-  mdb: 'Memory Database (Redis): options, create, allow, revoke',
+  rdb: 'Relational Database (PostgreSQL): options, create, allow, revoke, allowlist',
+  mdb: 'Memory Database (Redis): options, create, allow, revoke, allowlist',
 };
 
 export const registerDatabaseCommands = ({ program, signal }: { program: Command; signal: AbortSignal }) => {

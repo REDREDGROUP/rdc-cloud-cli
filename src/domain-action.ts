@@ -4,6 +4,7 @@ import { confirmOrThrow } from './confirmation.js';
 import { assertProjectUuid } from './project-option.js';
 import { assertUserToken, requestCredentials } from './request-credentials.js';
 import { assertResourceArgument } from './resource-argument.js';
+import { formatTable } from './text-table.js';
 
 export type DomainProduct = 'ce' | 'ca';
 
@@ -163,7 +164,7 @@ const writeJson = (value: unknown) => {
   process.stdout.write(`${JSON.stringify(value)}\n`);
 };
 
-const formatTable = ({ domains }: { domains: Domain[] }) => {
+const formatDomains = ({ domains }: { domains: Domain[] }) => {
   const header = ['HOSTNAME', 'TYPE', 'STATUS', 'PORT', 'PRIMARY', 'CONNECTION', 'CNAME TARGET'];
   const rows = domains.map((domain) => [
     domain.hostname,
@@ -174,17 +175,8 @@ const formatTable = ({ domains }: { domains: Domain[] }) => {
     getReadinessLabel({ domain }),
     domain.cnameTarget ?? '-',
   ]);
-  const table = [header, ...rows];
-  const widths = header.map((_, column) => Math.max(...table.map((row) => (row[column] ?? '').length)));
 
-  return table
-    .map((row) =>
-      row
-        .map((cell, column) => cell.padEnd(widths[column] ?? 0))
-        .join('  ')
-        .trimEnd(),
-    )
-    .join('\n');
+  return formatTable({ header, rows });
 };
 
 /** Prints the platform address and custom domains of a container or application. */
@@ -215,7 +207,7 @@ export const listDomains = async (scope: DomainScope) => {
     return;
   }
 
-  process.stdout.write(`${formatTable({ domains: parsed.data.items })}\n`);
+  process.stdout.write(`${formatDomains({ domains: parsed.data.items })}\n`);
 };
 
 /** Adds a custom domain and prints the CNAME record the user must create. The request is never retried. */

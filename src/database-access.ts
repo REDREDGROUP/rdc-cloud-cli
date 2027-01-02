@@ -1,24 +1,17 @@
 import { z } from 'zod';
-import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance } from './api-request.js';
-import { type DatabaseKind, databaseLabels } from './database-api.js';
+import {
+  assertTarget,
+  type DatabaseAccessScope,
+  formatAddress,
+  formatTime,
+  sendDatabaseAccessRequest,
+  warn,
+} from './database-access-request.js';
 import { waitUntilReachable } from './database-reachability.js';
-import { assertProjectUuid } from './project-option.js';
-import { requestCredentials } from './request-credentials.js';
-import { assertResourceArgument } from './resource-argument.js';
 import { createStatusLine } from './terminal-progress.js';
 
-const REQUEST_TIMEOUT_MS = 30000;
+const TEMPORARY_ACCESS_PATH = 'temporary-accesses';
 const PLAIN_PROGRESS_INTERVAL_SECONDS = 5;
-
-type AccessScope = {
-  kind: DatabaseKind;
-  database: string;
-  project: string;
-  apiUrl: string | undefined;
-  json: boolean;
-  debug: boolean;
-  signal: AbortSignal;
-};
 
 const grantedAccessSchema = z.object({ id: z.uuid(), address: z.string(), expiresAt: z.iso.datetime() });
 const endpointSchema = z.object({ hostname: z.hostname(), port: z.number().int().min(1).max(65535) });
@@ -28,92 +21,17 @@ const openedSchema = z.discriminatedUnion('status', [
 ]);
 const closedSchema = z.object({ closedCount: z.number().int().min(0) });
 
-const knownErrors: Record<string, string> = {
-  RELATIONAL_DATABASE_NOT_FOUND: 'No relational database with this UUID or name was found in the project.',
-  MEMORY_STORE_NOT_FOUND: 'No memory database with this UUID or name was found in the project.',
-  DATABASE_NOT_ACTIVE: 'The database is not running. Start it and try again.',
-  DATABASE_EXTERNAL_ACCESS_DISABLED:
-    'The database has no external hostname. Enable it under Connection in Console and try again.',
-  CLIENT_ADDRESS_UNAVAILABLE: 'Your public IP address could not be determined, so nothing was changed.',
-  TEMPORARY_ACCESS_LIMIT_REACHED:
-    'The database already has the maximum number of temporary accesses. Revoke one in Console or wait until one expires.',
-};
-
-const sendAccessRequest = async <T>({
-  scope,
-  method,
-  body,
-  expectedStatus,
-  schema,
-  lostResponse,
-}: {
-  scope: AccessScope;
-  method: 'POST' | 'DELETE';
-  body: unknown;
-  expectedStatus: number;
-  schema: z.ZodType<T>;
-  lostResponse: string;
-}) => {
-  const credentials = await requestCredentials(scope.apiUrl);
-  const collection = databaseLabels[scope.kind].path;
-  const response = await sendAuthorizedRequest({
-    endpoint: credentials.endpoint,
-    token: credentials.token,
-    path: `/v1/projects/${scope.project}/databases/${collection}/${encodeURIComponent(scope.database)}/temporary-accesses`,
-    method,
-    body,
-    headers: {},
-    timeoutMs: REQUEST_TIMEOUT_MS,
-    debug: scope.debug,
-    signal: scope.signal,
-  }).catch(() => {
-    scope.signal.throwIfAborted();
-    throw new Error(lostResponse);
-  });
-
-  if (response.status !== expectedStatus) {
-    const { code, requiredPermission, suggestedRoles } = await readErrorDetail(response);
-    const knownError = code === null ? undefined : knownErrors[code];
-    const detail = code === null ? `HTTP ${response.status}` : `HTTP ${response.status}, ${code}`;
-    const message = knownError ? `${knownError} (${code})` : `Request failed (${detail}).`;
-
-    throw new Error(withPermissionGuidance({ message, requiredPermission, suggestedRoles }));
-  }
-
-  const parsed = schema.safeParse(await response.json().catch(() => null));
-
-  if (!parsed.success) {
-    throw new Error(`Unexpected response from the RDC API. ${lostResponse}`);
-  }
-
-  return parsed.data;
-};
-
-const closeOwnAccess = ({ scope }: { scope: AccessScope }) =>
-  sendAccessRequest({
+const closeOwnAccess = ({ scope }: { scope: DatabaseAccessScope }) =>
+  sendDatabaseAccessRequest({
     scope,
     method: 'DELETE',
+    path: TEMPORARY_ACCESS_PATH,
+    userTokenHint: null,
     body: undefined,
     expectedStatus: 200,
     schema: closedSchema,
     lostResponse: 'The RDC API did not respond. Run the command again; repeating it is safe.',
   });
-
-const assertTarget = ({ kind, database, project }: AccessScope) => {
-  assertResourceArgument({
-    value: database,
-    error: `Specify the ${databaseLabels[kind].title} UUID or name (1-100 characters).`,
-  });
-  assertProjectUuid({ project });
-};
-
-const formatTime = ({ expiresAt }: { expiresAt: string }) => `${new Date(expiresAt).toISOString().slice(11, 16)} UTC`;
-
-const formatAddress = ({ address }: { address: string }) => address.replace(/\/(32|128)$/, '');
-
-const warn = (message: string) => {
-  process.stderr.write(`Warning: ${message}\n`);
-};
 
 const createWaitProgress = ({ text }: { text: string }) => {
   const isTerminal = process.stderr.isTTY === true;
@@ -137,7 +55,7 @@ const createWaitProgress = ({ text }: { text: string }) => {
 };
 
 // The caller's signal may already be aborted, so closing uses its own.
-const closeAfterFailure = async ({ scope, until }: { scope: AccessScope; until: string }) => {
+const closeAfterFailure = async ({ scope, until }: { scope: DatabaseAccessScope; until: string }) => {
   try {
     await closeOwnAccess({ scope: { ...scope, signal: new AbortController().signal } });
   } catch {
@@ -149,13 +67,15 @@ export const allowDatabaseAccess = async ({
   durationMinutes,
   waitTimeoutMs,
   ...scope
-}: AccessScope & { durationMinutes: number; waitTimeoutMs: number }) => {
+}: DatabaseAccessScope & { durationMinutes: number; waitTimeoutMs: number }) => {
   assertTarget(scope);
 
   const { kind, database, signal } = scope;
-  const result = await sendAccessRequest({
+  const result = await sendDatabaseAccessRequest({
     scope,
     method: 'POST',
+    path: TEMPORARY_ACCESS_PATH,
+    userTokenHint: null,
     body: { durationMinutes },
     expectedStatus: 201,
     schema: openedSchema,
@@ -220,7 +140,7 @@ export const allowDatabaseAccess = async ({
   process.stdout.write(`${output}\n`);
 };
 
-export const revokeDatabaseAccess = async (scope: AccessScope) => {
+export const revokeDatabaseAccess = async (scope: DatabaseAccessScope) => {
   assertTarget(scope);
 
   const result = await closeOwnAccess({ scope });
