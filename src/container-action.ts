@@ -4,6 +4,7 @@ import { followDeploymentLogs } from './container-deployment-logs.js';
 import { waitForOperation } from './operation-wait.js';
 import { assertProjectUuid } from './project-option.js';
 import { requestCredentials } from './request-credentials.js';
+import { assertResourceArgument } from './resource-argument.js';
 
 export type ContainerAction = 'redeploy' | 'start' | 'stop' | 'restart';
 
@@ -39,15 +40,10 @@ const validateTarget = ({
   project: string;
   imageTag: string | null;
 }) => {
-  const isDotSegment = resourceId === '.' || resourceId === '..';
-  const isValidResource = resourceId.length <= 100 && /\S/.test(resourceId) && !isDotSegment;
-
-  if (!isValidResource) {
-    throw new Error(
-      'Specify a Container Engine resource UUID or name (1–100 characters; dot segments are not supported).',
-    );
-  }
-
+  assertResourceArgument({
+    value: resourceId,
+    error: 'Specify a Container Engine resource UUID or name (1–100 characters; dot segments are not supported).',
+  });
   assertProjectUuid({ project });
 
   if (imageTag !== null && !IMAGE_TAG_PATTERN.test(imageTag)) {

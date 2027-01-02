@@ -2,6 +2,7 @@ import { realpath } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { type ProjectApp, readProjectApps } from './project-file.js';
 import { assertProjectUuid } from './project-option.js';
+import { assertResourceArgument } from './resource-argument.js';
 
 /** The nearest rdc.yaml that lists applications, from the current directory upward. */
 export const findProjectApps = async () => {
@@ -21,15 +22,6 @@ export const findProjectApps = async () => {
     }
 
     directory = parent;
-  }
-};
-
-const assertAppName = ({ app }: { app: string }) => {
-  const isDotSegment = app === '.' || app === '..';
-  const isValid = app.length <= 100 && /\S/.test(app) && !isDotSegment;
-
-  if (!isValid) {
-    throw new Error('Specify the application UUID or name (1-100 characters).');
   }
 };
 
@@ -131,7 +123,7 @@ export const resolveDeployTargets = async ({
   }
 
   assertProjectUuid({ project: targetProject });
-  assertAppName({ app: targetApp });
+  assertResourceArgument({ value: targetApp, error: 'Specify the application UUID or name (1-100 characters).' });
 
   const source = directory === undefined ? (fileTarget?.directory ?? process.cwd()) : resolve(process.cwd(), directory);
 
