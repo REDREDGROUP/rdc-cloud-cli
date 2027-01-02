@@ -64,7 +64,7 @@ export const registerDomainCommands = ({
   signal: AbortSignal;
 }) => {
   const resource = resourceArguments[product];
-  const domain = parent.command('domain').description('List, add, remove and check custom domains');
+  const domain = parent.command('domain').description('List, add, remove, check and configure domains');
   domain.action(() => {
     domain.outputHelp();
   });
@@ -125,5 +125,68 @@ export const registerDomainCommands = ({
       const { scope } = readScope({ product, resourceId, command, signal });
 
       await verifyDomain({ ...scope, hostname });
+    });
+  domain
+    .command('set-primary')
+    .description('Make a connected custom domain the primary custom domain')
+    .argument(resource.name, resource.description)
+    .argument('<hostname>', 'Custom domain to make primary')
+    .requiredOption('--project <uuid>', 'Owning project UUID (not slug)')
+    .option('--json', 'Print the domain as JSON')
+    .action(async (resourceId: string, hostname: string, _options, command: Command) => {
+      const { setPrimaryDomain } = await import('./domain-action.js');
+      const { scope } = readScope({ product, resourceId, command, signal });
+
+      await setPrimaryDomain({ ...scope, hostname });
+    });
+
+  if (product !== 'ce') {
+    return;
+  }
+
+  domain
+    .command('set-port')
+    .description('Route a domain to another internal HTTP port')
+    .argument(resource.name, resource.description)
+    .argument('<hostname>', 'Platform address or custom domain to change')
+    .requiredOption('--project <uuid>', 'Owning project UUID (not slug)')
+    .requiredOption('--port <port>', 'Internal HTTP port the domain routes to', parsePort)
+    .option('--json', 'Print the domain as JSON')
+    .action(async (resourceId: string, hostname: string, _options, command: Command) => {
+      const { setDomainPort } = await import('./domain-action.js');
+      const { scope, options } = readScope({ product, resourceId, command, signal });
+
+      if (options.port === undefined) {
+        throw new InvalidArgumentError('Specify --port <port>.');
+      }
+
+      await setDomainPort({ ...scope, hostname, port: options.port });
+    });
+  domain
+    .command('enable')
+    .description('Turn the platform address on')
+    .argument(resource.name, resource.description)
+    .argument('<hostname>', 'Platform address to turn on')
+    .requiredOption('--project <uuid>', 'Owning project UUID (not slug)')
+    .option('--json', 'Print the domain as JSON')
+    .action(async (resourceId: string, hostname: string, _options, command: Command) => {
+      const { enableDomain } = await import('./domain-action.js');
+      const { scope } = readScope({ product, resourceId, command, signal });
+
+      await enableDomain({ ...scope, hostname });
+    });
+  domain
+    .command('disable')
+    .description('Turn the platform address off; it stops serving the container until it is turned on again')
+    .argument(resource.name, resource.description)
+    .argument('<hostname>', 'Platform address to turn off')
+    .requiredOption('--project <uuid>', 'Owning project UUID (not slug)')
+    .option('--yes', 'Turn it off without a confirmation prompt')
+    .option('--json', 'Print the domain as JSON')
+    .action(async (resourceId: string, hostname: string, _options, command: Command) => {
+      const { disableDomain } = await import('./domain-action.js');
+      const { scope, options } = readScope({ product, resourceId, command, signal });
+
+      await disableDomain({ ...scope, hostname, yes: options.yes === true });
     });
 };

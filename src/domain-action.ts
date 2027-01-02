@@ -28,6 +28,8 @@ const domainSchema = z.object({
   status: z.string(),
   targetPort: z.number().nullable(),
   cnameTarget: z.string().nullable(),
+  // Absent from servers released before primary domains were reported.
+  isPrimary: z.boolean().optional(),
   readiness: z
     .object({ state: z.string(), errorCode: z.string().nullable(), checkedAt: z.string().nullable() })
     .nullable(),
@@ -46,6 +48,13 @@ const knownErrors: Record<string, string> = {
   DOMAIN_NOT_FOUND: 'The resource has no domain with this hostname. List its domains to check the spelling.',
   DOMAIN_RESERVED: 'This hostname belongs to the platform and cannot be added as a custom domain.',
   DEFAULT_DOMAIN_READ_ONLY: 'Platform addresses cannot be removed.',
+  DOMAIN_AVAILABILITY_DEFAULT_ONLY:
+    'Only the platform address can be turned on or off. Remove a custom domain instead.',
+  DOMAIN_DISABLED: 'This domain is turned off.',
+  DOMAIN_PORT_REQUIRED: 'This address has no port yet. Set one with: rdc ce domain set-port',
+  DOMAIN_PRIMARY_UNSUPPORTED:
+    'Only a connected custom domain can be the primary domain. Check it with the domain list.',
+  DOMAIN_CHANGED: 'The domain changed while the request was running. List the domains and try again.',
 };
 
 const assertTarget = ({
@@ -89,7 +98,7 @@ const sendDomainRequest = async ({
   label,
 }: {
   scope: DomainScope;
-  method: 'GET' | 'POST' | 'DELETE';
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   suffix: string;
   body: unknown;
   expectedStatus: number;
@@ -157,11 +166,13 @@ const writeJson = (value: unknown) => {
 };
 
 const formatTable = ({ domains }: { domains: Domain[] }) => {
-  const header = ['HOSTNAME', 'TYPE', 'STATUS', 'CONNECTION', 'CNAME TARGET'];
+  const header = ['HOSTNAME', 'TYPE', 'STATUS', 'PORT', 'PRIMARY', 'CONNECTION', 'CNAME TARGET'];
   const rows = domains.map((domain) => [
     domain.hostname,
     domain.type,
     domain.status,
+    domain.targetPort === null ? '-' : String(domain.targetPort),
+    domain.isPrimary === true ? 'yes' : '-',
     getReadinessLabel({ domain }),
     domain.cnameTarget ?? '-',
   ]);
@@ -309,4 +320,107 @@ export const verifyDomain = async ({ hostname, ...scope }: DomainScope & { hostn
   process.stdout.write(
     `Check requested for ${domain.hostname}. Current connection: ${getReadinessLabel({ domain })}.\nThe check finishes later. See the result with: rdc ${scope.product} domain list\n`,
   );
+};
+
+export const setDomainPort = async ({ hostname, port, ...scope }: DomainScope & { hostname: string; port: number }) => {
+  assertTarget(scope);
+  assertHostname({ hostname });
+
+  const result = await sendDomainRequest({
+    scope,
+    method: 'PATCH',
+    suffix: `/${encodeURIComponent(hostname)}`,
+    body: { port },
+    expectedStatus: 200,
+    label: 'Domain port',
+  });
+  const domain = parseDomain({ result, label: 'domain port' });
+
+  if (scope.json) {
+    writeJson(domain);
+    return;
+  }
+
+  process.stdout.write(
+    `${domain.hostname} now routes to port ${domain.targetPort ?? port}.\nA new connection check started. See the result with: rdc ${scope.product} domain list\n`,
+  );
+};
+
+export const enableDomain = async ({ hostname, ...scope }: DomainScope & { hostname: string }) => {
+  assertTarget(scope);
+  assertHostname({ hostname });
+
+  const result = await sendDomainRequest({
+    scope,
+    method: 'POST',
+    suffix: `/${encodeURIComponent(hostname)}/enable`,
+    body: undefined,
+    expectedStatus: 200,
+    label: 'Domain enable',
+  });
+  const domain = parseDomain({ result, label: 'domain enable' });
+
+  if (scope.json) {
+    writeJson(domain);
+    return;
+  }
+
+  process.stdout.write(
+    `Platform address turned on: ${domain.hostname}\nA new connection check started. See the result with: rdc ${scope.product} domain list\n`,
+  );
+};
+
+export const disableDomain = async ({ hostname, yes, ...scope }: DomainScope & { hostname: string; yes: boolean }) => {
+  assertTarget(scope);
+  assertHostname({ hostname });
+
+  if (!yes) {
+    await confirmOrThrow({
+      message: `Turn off ${hostname} for ${scope.resourceId}? The address stops serving it until you turn it on again.`,
+      nonInteractiveError: 'Turning an address off needs confirmation. Pass --yes to turn it off without a prompt.',
+      cancelledError: 'Nothing was turned off.',
+      signal: scope.signal,
+    });
+  }
+
+  const result = await sendDomainRequest({
+    scope,
+    method: 'POST',
+    suffix: `/${encodeURIComponent(hostname)}/disable`,
+    body: undefined,
+    expectedStatus: 200,
+    label: 'Domain disable',
+  });
+  const domain = parseDomain({ result, label: 'domain disable' });
+
+  if (scope.json) {
+    writeJson(domain);
+    return;
+  }
+
+  process.stdout.write(
+    `Platform address turned off: ${domain.hostname}\nTurn it on again with: rdc ${scope.product} domain enable\n`,
+  );
+};
+
+export const setPrimaryDomain = async ({ hostname, ...scope }: DomainScope & { hostname: string }) => {
+  assertTarget(scope);
+  assertHostname({ hostname });
+
+  const result = await sendDomainRequest({
+    scope,
+    method: 'POST',
+    suffix: `/${encodeURIComponent(hostname)}/promote`,
+    body: undefined,
+    expectedStatus: 200,
+    label: 'Primary domain',
+  });
+  const domain = parseDomain({ result, label: 'primary domain' });
+
+  if (scope.json) {
+    writeJson(domain);
+    return;
+  }
+
+  process.stdout.write(`Primary custom domain: ${domain.hostname}\n`);
 };
