@@ -79,7 +79,7 @@ export const registerDatabaseAccessCommands = ({
 }) => {
   parent
     .command('allow')
-    .summary('Allow your IP address for a limited time')
+    .summary('Allow an IP address to connect')
     .description(
       'Allow the public IP address you run this from until --expire ends, and wait until the database accepts it. With --no-expire, save an entry in the IP allowlist instead',
     )
@@ -118,7 +118,7 @@ export const registerDatabaseAccessCommands = ({
     });
   parent
     .command('revoke')
-    .summary('Revoke the temporary access of your IP address')
+    .summary('Revoke the access of an IP address')
     .description(
       'Revoke the temporary access you opened from this IP address. With --no-expire, remove a saved entry instead',
     )

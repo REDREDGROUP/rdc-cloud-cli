@@ -7,6 +7,7 @@ import {
   sendDatabaseAccessRequest,
   warn,
 } from './database-access-request.js';
+import { writeJson } from './json-output.js';
 import { formatTable } from './text-table.js';
 
 const ALLOWLIST_PATH = 'allowlist-entries';
@@ -32,10 +33,6 @@ const allowlistSchema = z.object({
 
 // Names are written by other members, so control characters must not reach the terminal.
 const formatName = ({ name }: { name: string }) => name.replace(/\p{C}+/gu, ' ').trim() || '-';
-
-const writeJson = (value: unknown) => {
-  process.stdout.write(`${JSON.stringify(value)}\n`);
-};
 
 export const addAllowlistEntry = async ({
   name,

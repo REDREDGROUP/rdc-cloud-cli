@@ -8,6 +8,7 @@ import {
   warn,
 } from './database-access-request.js';
 import { waitUntilReachable } from './database-reachability.js';
+import { writeJson } from './json-output.js';
 import { createStatusLine } from './terminal-progress.js';
 
 const TEMPORARY_ACCESS_PATH = 'temporary-accesses';
@@ -90,7 +91,7 @@ export const allowDatabaseAccess = async ({
     }
 
     if (scope.json) {
-      process.stdout.write(`${JSON.stringify(result)}\n`);
+      writeJson(result);
     }
 
     return;
@@ -135,9 +136,12 @@ export const allowDatabaseAccess = async ({
 
   progress.stop();
 
-  const output = scope.json ? JSON.stringify(result) : `${address} can connect to ${database} until ${until}.`;
+  if (scope.json) {
+    writeJson(result);
+    return;
+  }
 
-  process.stdout.write(`${output}\n`);
+  process.stdout.write(`${address} can connect to ${database} until ${until}.\n`);
 };
 
 export const revokeDatabaseAccess = async (scope: DatabaseAccessScope) => {
@@ -146,7 +150,7 @@ export const revokeDatabaseAccess = async (scope: DatabaseAccessScope) => {
   const result = await closeOwnAccess({ scope });
 
   if (scope.json) {
-    process.stdout.write(`${JSON.stringify(result)}\n`);
+    writeJson(result);
     return;
   }
 

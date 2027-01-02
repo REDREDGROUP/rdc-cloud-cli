@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { readErrorDetail, sendAuthorizedRequest, withPermissionGuidance } from './api-request.js';
 import { confirmOrThrow } from './confirmation.js';
+import { writeJson } from './json-output.js';
 import { assertProjectUuid } from './project-option.js';
 import { assertUserToken, requestCredentials } from './request-credentials.js';
 import { assertResourceArgument } from './resource-argument.js';
@@ -158,10 +159,6 @@ const parseDomain = ({ result, label }: { result: unknown; label: string }) => {
   }
 
   return parsed.data;
-};
-
-const writeJson = (value: unknown) => {
-  process.stdout.write(`${JSON.stringify(value)}\n`);
 };
 
 const formatDomains = ({ domains }: { domains: Domain[] }) => {
