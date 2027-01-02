@@ -1182,6 +1182,136 @@
         ]
       }
     },
+    "/v1/workspaces": {
+      "get": {
+        "operationId": "listWorkspaces",
+        "parameters": [
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive name filter.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListWorkspacesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the workspaces you belong to",
+        "tags": [
+          "scopes"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspaceId}/projects": {
+      "get": {
+        "description": "Other operations take the project UUID, not the project ID shown in Console addresses.",
+        "operationId": "listWorkspaceProjects",
+        "parameters": [
+          {
+            "name": "workspaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "offset",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 0,
+              "maximum": 100000,
+              "default": 0,
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Case-insensitive name filter.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListProjectsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the projects you may read in a workspace",
+        "tags": [
+          "scopes"
+        ]
+      }
+    },
     "/v1/projects/{projectId}/provisioning/relational-databases/options": {
       "get": {
         "operationId": "listRelationalDatabaseOptions",
@@ -2301,6 +2431,1268 @@
           "cloud-app"
         ]
       }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/domains": {
+      "get": {
+        "operationId": "listContainerDomains",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListDomainsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the domains of a container",
+        "tags": [
+          "container-engine"
+        ]
+      },
+      "post": {
+        "description": "Create a CNAME record from the hostname to the returned cnameTarget at your DNS provider. The domain connects after the record resolves; check readiness with the list operation.",
+        "operationId": "createContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateContainerDomainRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a custom domain to a container",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/domains/{hostname}": {
+      "delete": {
+        "description": "The hostname stops serving the resource. Platform addresses cannot be removed.",
+        "operationId": "deleteContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteDomainResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a custom domain from a container",
+        "tags": [
+          "container-engine"
+        ]
+      },
+      "patch": {
+        "description": "Routes the hostname to another internal HTTP port and starts a new connection check. It does not turn the address on or off.",
+        "operationId": "updateContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateContainerDomainRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the port a container domain routes to",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/domains/{hostname}/verify": {
+      "post": {
+        "description": "Requests a new check and returns the latest observed readiness. The check itself finishes later.",
+        "operationId": "verifyContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check the connection of a domain again",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/domains/{hostname}/enable": {
+      "post": {
+        "description": "Only the platform address can be turned on or off. It keeps its port and a new connection check starts.",
+        "operationId": "enableContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn the platform address of a container on",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/domains/{hostname}/disable": {
+      "post": {
+        "description": "The platform address stops serving the container until it is turned on again. Custom domains keep working and cannot be turned off; remove them instead.",
+        "operationId": "disableContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Turn the platform address of a container off",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/containers/{resourceId}/domains/{hostname}/promote": {
+      "post": {
+        "description": "The domain must be a connected custom domain. A container has at most one primary custom domain; the previous one stops being primary.",
+        "operationId": "promoteContainerDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make a custom domain the primary custom domain of a container",
+        "tags": [
+          "container-engine"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/applications/{resourceId}/domains": {
+      "get": {
+        "operationId": "listApplicationDomains",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListDomainsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the domains of an application",
+        "tags": [
+          "cloud-app"
+        ]
+      },
+      "post": {
+        "description": "Create a CNAME record from the hostname to the returned cnameTarget at your DNS provider. The domain connects after the record resolves; check readiness with the list operation.",
+        "operationId": "createApplicationDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApplicationDomainRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a custom domain to an application",
+        "tags": [
+          "cloud-app"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/applications/{resourceId}/domains/{hostname}": {
+      "delete": {
+        "description": "The hostname stops serving the resource. Platform addresses cannot be removed.",
+        "operationId": "deleteApplicationDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteDomainResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a custom domain from an application",
+        "tags": [
+          "cloud-app"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/applications/{resourceId}/domains/{hostname}/verify": {
+      "post": {
+        "description": "Requests a new check and returns the latest observed readiness. The check itself finishes later.",
+        "operationId": "verifyApplicationDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check the connection of a domain again",
+        "tags": [
+          "cloud-app"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/compute/applications/{resourceId}/domains/{hostname}/promote": {
+      "post": {
+        "description": "The domain must be a connected custom domain. An application has at most one primary custom domain; the previous one stops being primary.",
+        "operationId": "promoteApplicationDomain",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "hostname",
+            "required": true,
+            "in": "path",
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot.",
+            "schema": {
+              "maxLength": 253,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Make a custom domain the primary custom domain of an application",
+        "tags": [
+          "cloud-app"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/databases/relational-databases/{resourceId}/temporary-accesses": {
+      "post": {
+        "description": "Adds the address this request comes from to the IP allowlist until the access ends. Opening again from the same address updates the expiry. New connections are accepted a few seconds later. Do not automatically retry after a timeout.",
+        "operationId": "openRelationalDatabaseTemporaryAccess",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTemporaryAccessRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenTemporaryAccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Allow your current IP address on a relational database for a limited time",
+        "tags": [
+          "relational-database"
+        ]
+      },
+      "delete": {
+        "description": "Closes only accesses opened by the same user or service account from the same address. Saved allowlist entries and connected sessions are not changed. Repeating the request is safe.",
+        "operationId": "closeRelationalDatabaseTemporaryAccess",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseTemporaryAccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End the temporary access you opened from your current IP address on a relational database",
+        "tags": [
+          "relational-database"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/databases/memory-databases/{resourceId}/temporary-accesses": {
+      "post": {
+        "description": "Adds the address this request comes from to the IP allowlist until the access ends. Opening again from the same address updates the expiry. New connections are accepted a few seconds later. Do not automatically retry after a timeout.",
+        "operationId": "openMemoryDatabaseTemporaryAccess",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenTemporaryAccessRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenTemporaryAccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Allow your current IP address on a memory database for a limited time",
+        "tags": [
+          "memory-database"
+        ]
+      },
+      "delete": {
+        "description": "Closes only accesses opened by the same user or service account from the same address. Saved allowlist entries and connected sessions are not changed. Repeating the request is safe.",
+        "operationId": "closeMemoryDatabaseTemporaryAccess",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseTemporaryAccessResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "End the temporary access you opened from your current IP address on a memory database",
+        "tags": [
+          "memory-database"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/databases/relational-databases/{resourceId}/allowlist-entries": {
+      "get": {
+        "operationId": "listRelationalDatabaseAllowlistEntries",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAllowlistEntriesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the saved IP allowlist entries and active temporary access of a relational database",
+        "tags": [
+          "relational-database"
+        ]
+      },
+      "post": {
+        "description": "Requires a user token. Other entries are not changed. Refused when the allowlist is off, because the first entry would block every other client. Repeating the request is safe.",
+        "operationId": "addRelationalDatabaseAllowlistEntry",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAllowlistEntryRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddAllowlistEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save one IP allowlist entry on a relational database",
+        "tags": [
+          "relational-database"
+        ]
+      },
+      "delete": {
+        "description": "Requires a user token. The address must match the saved entry exactly. Refused for the last entry, because an empty allowlist lets every address connect. Connected sessions are not closed.",
+        "operationId": "removeRelationalDatabaseAllowlistEntry",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "required": true,
+            "in": "query",
+            "description": "IP address or CIDR range of the saved entry.",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveAllowlistEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove one saved IP allowlist entry from a relational database",
+        "tags": [
+          "relational-database"
+        ]
+      }
+    },
+    "/v1/projects/{projectId}/databases/memory-databases/{resourceId}/allowlist-entries": {
+      "get": {
+        "operationId": "listMemoryDatabaseAllowlistEntries",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAllowlistEntriesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "List the saved IP allowlist entries and active temporary access of a memory database",
+        "tags": [
+          "memory-database"
+        ]
+      },
+      "post": {
+        "description": "Requires a user token. Other entries are not changed. Refused when the allowlist is off, because the first entry would block every other client. Repeating the request is safe.",
+        "operationId": "addMemoryDatabaseAllowlistEntry",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAllowlistEntryRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddAllowlistEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Save one IP allowlist entry on a memory database",
+        "tags": [
+          "memory-database"
+        ]
+      },
+      "delete": {
+        "description": "Requires a user token. The address must match the saved entry exactly. Refused for the last entry, because an empty allowlist lets every address connect. Connected sessions are not closed.",
+        "operationId": "removeMemoryDatabaseAllowlistEntry",
+        "parameters": [
+          {
+            "name": "projectId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "resourceId",
+            "required": true,
+            "in": "path",
+            "description": "Resource UUID or exact, case-sensitive name within the project. UUID-shaped input is always an ID.",
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          },
+          {
+            "name": "address",
+            "required": true,
+            "in": "query",
+            "description": "IP address or CIDR range of the saved entry.",
+            "schema": {
+              "maxLength": 64,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RemoveAllowlistEntryResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove one saved IP allowlist entry from a memory database",
+        "tags": [
+          "memory-database"
+        ]
+      }
     }
   },
   "components": {
@@ -2312,6 +3704,83 @@
       }
     },
     "schemas": {
+      "ActiveTemporaryAccessDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string",
+            "description": "Allowed address in CIDR notation."
+          },
+          "openedBy": {
+            "$ref": "#/components/schemas/TemporaryAccessAccountDto"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "openedBy",
+          "expiresAt"
+        ]
+      },
+      "AddAllowlistEntryRequestDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Name that tells people what this address is."
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 64,
+            "description": "IP address or CIDR range. A range that allows every address is refused. The address this request comes from is used when it is omitted."
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "AddAllowlistEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "ALREADY_ALLOWED means a saved entry contains the address and nothing was added.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AllowlistEntryStatus"
+              }
+            ]
+          },
+          "entry": {
+            "description": "The added entry, or the one that contains it.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseAllowlistEntryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "entry"
+        ]
+      },
+      "AllowlistEntryStatus": {
+        "type": "string",
+        "enum": [
+          "ADDED",
+          "ALREADY_ALLOWED"
+        ],
+        "description": "ALREADY_ALLOWED means a saved entry contains the address and nothing was added."
+      },
       "ApplicationBuildCommitDto": {
         "type": "object",
         "properties": {
@@ -2377,6 +3846,11 @@
               }
             ]
           },
+          "consoleUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Console page of this build, with its steps and output."
+          },
           "image": {
             "type": "string",
             "description": "Image reference in the project's registry."
@@ -2420,6 +3894,7 @@
           "sourceSizeBytes",
           "sourceType",
           "commit",
+          "consoleUrl",
           "image",
           "imageDigest",
           "deploymentOperationId",
@@ -2840,6 +4315,18 @@
           }
         }
       },
+      "CloseTemporaryAccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "closedCount": {
+            "type": "integer",
+            "description": "Number of closed accesses. Zero when nothing was open."
+          }
+        },
+        "required": [
+          "closedCount"
+        ]
+      },
       "ConfigurationOptionDto": {
         "type": "object",
         "properties": {
@@ -3033,6 +4520,19 @@
           "upload"
         ]
       },
+      "CreateApplicationDomainRequestDto": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot."
+          }
+        },
+        "required": [
+          "hostname"
+        ]
+      },
       "CreateApplicationRequestDto": {
         "type": "object",
         "properties": {
@@ -3134,6 +4634,26 @@
           "interval"
         ]
       },
+      "CreateContainerDomainRequestDto": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Lowercase DNS hostname without a scheme, path, wildcard or trailing dot."
+          },
+          "port": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Internal HTTP port the domain routes to, not a published host port."
+          }
+        },
+        "required": [
+          "hostname",
+          "port"
+        ]
+      },
       "CreateFromProposalResponseDto": {
         "type": "object",
         "properties": {
@@ -3156,6 +4676,22 @@
           "accepted",
           "resourceId",
           "operationId"
+        ]
+      },
+      "DatabaseAllowlistEntryDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string",
+            "description": "Allowed address or range in CIDR notation."
+          }
+        },
+        "required": [
+          "name",
+          "address"
         ]
       },
       "DatabaseProposalResponseDto": {
@@ -3240,6 +4776,42 @@
           "expiresAt"
         ]
       },
+      "DatabaseTemporaryAccessDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string",
+            "description": "Allowed address in CIDR notation, as observed on the request."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "address",
+          "expiresAt"
+        ]
+      },
+      "DeleteDomainResponseDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        },
+        "required": [
+          "deleted"
+        ]
+      },
       "DeleteEnvaultSecretsResponseDto": {
         "type": "object",
         "properties": {
@@ -3258,6 +4830,115 @@
           "deleted",
           "changeId"
         ]
+      },
+      "DomainDto": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string"
+          },
+          "type": {
+            "description": "DEFAULT and LEGACY_DEFAULT are platform addresses; CUSTOM is a domain you added.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DomainType"
+              }
+            ]
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DomainStatus"
+              }
+            ]
+          },
+          "targetPort": {
+            "type": "number",
+            "nullable": true
+          },
+          "cnameTarget": {
+            "type": "string",
+            "nullable": true,
+            "description": "CNAME record target to create at your DNS provider for a custom domain."
+          },
+          "isPrimary": {
+            "type": "boolean",
+            "description": "Whether this is the primary custom domain, the one other resources receive as the custom address."
+          },
+          "readiness": {
+            "nullable": true,
+            "description": "Latest observed connection state. Null means not yet observed.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DomainReadinessDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "hostname",
+          "type",
+          "status",
+          "targetPort",
+          "cnameTarget",
+          "isPrimary",
+          "readiness"
+        ]
+      },
+      "DomainReadinessDto": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DomainReadinessState"
+              }
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "state",
+          "errorCode",
+          "checkedAt"
+        ]
+      },
+      "DomainReadinessState": {
+        "type": "string",
+        "enum": [
+          "CHECKING",
+          "WAITING_DNS",
+          "CERTIFICATE_PROVISIONING",
+          "CONNECTING",
+          "CONNECTED",
+          "FAILED"
+        ]
+      },
+      "DomainStatus": {
+        "type": "string",
+        "enum": [
+          "PENDING",
+          "ACTIVE",
+          "DISABLED"
+        ]
+      },
+      "DomainType": {
+        "type": "string",
+        "enum": [
+          "DEFAULT",
+          "CUSTOM",
+          "LEGACY_DEFAULT"
+        ],
+        "description": "DEFAULT and LEGACY_DEFAULT are platform addresses; CUSTOM is a domain you added."
       },
       "DownloadSecretsResponseDto": {
         "type": "object",
@@ -3567,6 +5248,37 @@
           "minimumVersion"
         ]
       },
+      "ListAllowlistEntriesResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "False when the allowlist is off and every address can connect."
+          },
+          "allowInternalGateway": {
+            "type": "boolean",
+            "description": "Whether connections through the RDC internal gateway are allowed."
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DatabaseAllowlistEntryDto"
+            }
+          },
+          "temporaryAccesses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveTemporaryAccessDto"
+            }
+          }
+        },
+        "required": [
+          "enabled",
+          "allowInternalGateway",
+          "entries",
+          "temporaryAccesses"
+        ]
+      },
       "ListApplicationBuildsResponseDto": {
         "type": "object",
         "properties": {
@@ -3651,6 +5363,20 @@
           "operationStatus"
         ]
       },
+      "ListDomainsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DomainDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "ListEnvaultSecretChangesResponseDto": {
         "type": "object",
         "properties": {
@@ -3693,6 +5419,46 @@
           "nextCursor"
         ]
       },
+      "ListProjectsResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSummaryDto"
+            }
+          },
+          "nextOffset": {
+            "type": "number",
+            "nullable": true,
+            "description": "Offset of the next page; null on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ]
+      },
+      "ListWorkspacesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceSummaryDto"
+            }
+          },
+          "nextOffset": {
+            "type": "number",
+            "nullable": true,
+            "description": "Offset of the next page; null on the last page."
+          }
+        },
+        "required": [
+          "items",
+          "nextOffset"
+        ]
+      },
       "LogoutResponseDto": {
         "type": "object",
         "properties": {
@@ -3702,6 +5468,56 @@
         },
         "required": [
           "revoked"
+        ]
+      },
+      "OpenTemporaryAccessRequestDto": {
+        "type": "object",
+        "properties": {
+          "durationMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 120,
+            "description": "Minutes until the access ends."
+          }
+        },
+        "required": [
+          "durationMinutes"
+        ]
+      },
+      "OpenTemporaryAccessResponseDto": {
+        "type": "object",
+        "properties": {
+          "hostname": {
+            "type": "string",
+            "description": "External hostname of the database."
+          },
+          "port": {
+            "type": "integer"
+          },
+          "status": {
+            "description": "RENEWED moved the expiry of the access you already had. ALREADY_ALLOWED means a saved allowlist entry contains the address. NOT_REQUIRED means the database has no IP allowlist.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemporaryAccessStatus"
+              }
+            ]
+          },
+          "access": {
+            "nullable": true,
+            "description": "Null unless the status is OPENED or RENEWED.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseTemporaryAccessDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "hostname",
+          "port",
+          "status",
+          "access"
         ]
       },
       "OperationResponseDto": {
@@ -3875,6 +5691,33 @@
           "expiresAt"
         ]
       },
+      "ProjectSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Project UUID, used by other operations."
+          },
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string",
+            "description": "Project ID shown in Console addresses."
+          },
+          "workspaceId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "workspaceId"
+        ]
+      },
       "ProvisioningOptionsResponseDto": {
         "type": "object",
         "properties": {
@@ -4017,6 +5860,22 @@
           "deploymentId"
         ]
       },
+      "RemoveAllowlistEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "entry": {
+            "description": "The removed entry.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/DatabaseAllowlistEntryDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "entry"
+        ]
+      },
       "RestoreEnvaultSecretsResponseDto": {
         "type": "object",
         "properties": {
@@ -4142,6 +6001,44 @@
           "state"
         ]
       },
+      "TemporaryAccessAccountDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TemporaryAccessAccountType"
+              }
+            ]
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Null when the account no longer exists."
+          }
+        },
+        "required": [
+          "type",
+          "name"
+        ]
+      },
+      "TemporaryAccessAccountType": {
+        "type": "string",
+        "enum": [
+          "USER",
+          "SERVICE_ACCOUNT"
+        ]
+      },
+      "TemporaryAccessStatus": {
+        "type": "string",
+        "enum": [
+          "OPENED",
+          "RENEWED",
+          "ALREADY_ALLOWED",
+          "NOT_REQUIRED"
+        ],
+        "description": "RENEWED moved the expiry of the access you already had. ALREADY_ALLOWED means a saved allowlist entry contains the address. NOT_REQUIRED means the database has no IP allowlist."
+      },
       "UpdateApplicationIdleSleepRequestDto": {
         "type": "object",
         "properties": {
@@ -4155,6 +6052,36 @@
         },
         "required": [
           "idleTimeoutMinutes"
+        ]
+      },
+      "UpdateContainerDomainRequestDto": {
+        "type": "object",
+        "properties": {
+          "port": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 65535,
+            "description": "Internal HTTP port the domain routes to, not a published host port."
+          }
+        },
+        "required": [
+          "port"
+        ]
+      },
+      "WorkspaceSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
         ]
       }
     }
