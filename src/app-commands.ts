@@ -1,4 +1,5 @@
 import { type Command, InvalidArgumentError, Option } from 'commander';
+import { registerDomainCommands } from './domain-commands.js';
 import { parseTimeoutSeconds } from './wait-option.js';
 
 type AppDeployOptions = {
@@ -118,4 +119,5 @@ export const registerAppCommands = ({ program, signal }: { program: Command; sig
         signal,
       });
     });
+  registerDomainCommands({ parent: app, product: 'ca', signal });
 };

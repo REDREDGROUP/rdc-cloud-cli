@@ -1,4 +1,5 @@
 import type { Command } from 'commander';
+import { registerDomainCommands } from './domain-commands.js';
 import { waitTimeoutOption } from './wait-option.js';
 
 type ContainerCommandOptions = {
@@ -47,7 +48,7 @@ const runContainerCommand = async ({
 };
 
 export const registerContainerCommands = ({ program, signal }: { program: Command; signal: AbortSignal }) => {
-  const ce = program.command('ce').description('Container Engine: redeploy, start, stop, restart');
+  const ce = program.command('ce').description('Container Engine: redeploy, start, stop, restart, domains');
   ce.action(() => {
     ce.outputHelp();
   });
@@ -82,4 +83,5 @@ export const registerContainerCommands = ({ program, signal }: { program: Comman
       await runContainerCommand({ action, resourceId, command, signal });
     });
   }
+  registerDomainCommands({ parent: ce, product: 'ce', signal });
 };

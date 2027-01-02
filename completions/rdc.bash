@@ -4,8 +4,8 @@ _rdc_complete() {
  case "${COMP_WORDS[1]}" in
   secret|secrets|envault) choices='configure status list set delete restore history rollback download run --workspace --group --environment --scope --from-file --description --yes --limit --json --format --output --stdout --force --api-url --help' ;;
   init) choices='--workspace --group --environment --yes --api-url --help' ;;
-  ce) choices='redeploy start stop restart --project --image-tag --wait --timeout --json --api-url --help' ;;
-  ca) choices='init deploy --project --app --all --name --directory --create --region --cpu --memory --no-wait --timeout --json --api-url --help' ;;
+  ce) choices='redeploy start stop restart domain list add remove verify --project --image-tag --port --yes --wait --timeout --json --api-url --help' ;;
+  ca) choices='init deploy domain list add remove verify --yes --project --app --all --name --directory --create --region --cpu --memory --no-wait --timeout --json --api-url --help' ;;
   rdb|mdb) choices='options create --project --plan --server --engine-version --yes --wait --timeout --json --api-url --help' ;;
   completion) choices='bash zsh fish' ;;
  esac
