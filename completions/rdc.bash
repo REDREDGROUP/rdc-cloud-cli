@@ -6,7 +6,7 @@ _rdc_complete() {
   init) choices='--workspace --group --environment --yes --api-url --help' ;;
   ce) choices='redeploy start stop restart domain list add remove verify set-port enable disable set-primary --project --image-tag --port --yes --wait --timeout --json --api-url --help' ;;
   ca) choices='init deploy domain list add remove verify set-primary --yes --project --app --all --name --directory --create --region --cpu --memory --no-wait --timeout --json --api-url --help' ;;
-  rdb|mdb) choices='options create allow revoke --project --expire --plan --server --engine-version --yes --wait --timeout --json --api-url --help' ;;
+  rdb|mdb) choices='options create allow revoke allowlist --project --expire --no-expire --name --ip --plan --server --engine-version --yes --wait --timeout --json --api-url --help' ;;
   completion) choices='bash zsh fish' ;;
  esac
  COMPREPLY=( $(compgen -W "$choices" -- "$current") )

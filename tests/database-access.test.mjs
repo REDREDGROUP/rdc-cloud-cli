@@ -273,7 +273,7 @@ test('the command needs a duration from 1m to 2h before it sends anything', () =
     });
   const missing = run();
   assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /Choose how long to allow this IP address:\n {2}--expire 30m/);
+  assert.match(missing.stderr, /Choose one of these:\n {2}--expire 30m .*\n {2}--no-expire --name <name>/);
   for (const value of ['0m', '121m', '3h', '30', '30s', '1.5h']) {
     const invalid = run('--expire', value);
     assert.equal(invalid.status, 1, value);
